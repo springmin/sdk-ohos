@@ -1,6 +1,14 @@
 # OpenHarmony .NET 11 + MAUI 11.0.10 GA freeze
 
 Status: frozen after the M0–M4 validation described below.
+
+> **r2 refresh (2026-11-29):** the current kit is
+> `kit-11.0.100-maui-11.0.10-r2` with SDK `v11.0.100-openharmony-r2`
+> (`e395a47c79b1...`), workload 1.0.2 (`7435ce70c0b9...`) and the static
+> OpenSSL 3.6.5 no-lock shim. The r2 clean gate `46166435898` passed with 826,
+> JIT, real AOT and device. The r2 source branch is
+> `release/ohos-11.0.100-r2`; the original GA freeze below stays for history.
+
 This note records the exact kit, the MAUI GA slice branch, and the evidence
 runs so the next servicing pass can reproduce the same combination.
 
