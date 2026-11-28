@@ -887,6 +887,34 @@ verify_aot_crypto_shim() { # <archive> <label>
   info "AOT crypto shim OK ($label, $count/5 local_*(EVP|SSL|X509))"
 }
 
+# install_static_crypto_shim_into_runtime <runtime-pack-nupkg> <runtime-layout>
+#
+# The runtime pack can be assembled from the reference pack's native files, so
+# the old 4.5 MB dlopen shim may survive even though libs.native built the
+# static OpenSSL 3.6.5 shim. Install the source-built shim into the runtime
+# pack, the layout and the runtime tarball before they enter the feed; stage 4
+# then consumes the static shim and the SDK tarball gets it too.
+install_static_crypto_shim_into_runtime() {
+  local rtpk="$1" rtl="$2" shim="" tb=""
+  shim="$(find "$RUNTIME_REPO/artifacts/bin/native" -type f \
+      -name 'libSystem.Security.Cryptography.Native.OpenSsl.so' 2>/dev/null | head -1 || true)"
+  [ -n "$shim" ] || die "source-built crypto shim not found under $RUNTIME_REPO/artifacts/bin/native"
+  verify_static_crypto_shim "$shim" "libs native shared shim"
+  tb="$(ls "$ship"/dotnet-runtime-*"$RT_VERSION"*.tar.gz 2>/dev/null | head -1 || true)"
+  info "installing the source-built static crypto shim into the runtime pack/layout/tarball"
+  python3 "$SCRIPT_DIR/replace-shim.py" "$rtpk" "$shim" \
+    || die "runtime pack shim replacement failed"
+  python3 "$SCRIPT_DIR/replace-shim.py" "$rtl" "$shim" \
+    || die "runtime layout shim replacement failed"
+  if [ -n "$tb" ]; then
+    python3 "$SCRIPT_DIR/replace-shim.py" "$tb" "$shim" \
+      || die "runtime tarball shim replacement failed"
+  else
+    info "WARN: runtime tarball for $RT_VERSION not found; shim replacement skipped"
+  fi
+  info "static crypto shim installed into $(basename "$rtpk") + $(basename "$rtl")"
+}
+
 # expected digest for a host runtime pack (dnceng pins or the GitHub release
 # digest of the 'host-runtime-packs' release); empty when unavailable.
 host_pack_expected_sha256() { # <id> <ver> <url> -> hex or empty
@@ -1593,6 +1621,9 @@ open('$clrbin/StandardOptimizationData.mibc','wb').write(z.read('tools/StandardO
   elif [ "$OHOS_IN_TREE_R2R" = "1" ]; then
     info "in-tree R2R: out-of-tree runtime framework overlay skipped (handled by the build)"
   fi
+  # The reference-pack assembly can keep the old dlopen shim; install the
+  # source-built static 3.6.5 shim before the pack/tarball enter the feed.
+  install_static_crypto_shim_into_runtime "$rtpk" "$rtl"
   # refresh the local feed copy
   cp -f "$ship/Microsoft.NETCore.App.Runtime.$RID.$RT_VERSION.nupkg" "$FEED/" 2>/dev/null
   # --- pre-sign every openharmony ELF (runtime/nativeaot/host/ilc packs + tarballs) ---

@@ -63,3 +63,7 @@ jobs:
       - name: Clean-machine GA plan (dry-run)
         if: ${{ !cancelled() }}
         run: sh eng/ohos-install/tests/test-clean-machine-plan.sh
+
+      - name: Full-build static shim replacement
+        if: ${{ !cancelled() }}
+        run: sh eng/ohos-install/tests/test-fullbuild-shim-replace.sh

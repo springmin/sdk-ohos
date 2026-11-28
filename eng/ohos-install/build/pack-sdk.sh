@@ -92,6 +92,33 @@ verify_sdk_tarball_arch() {
     || die "SDK tarball $tarball contains a foreign-architecture dotnet-aot library"
 }
 
+# The SDK's shared framework must carry the source-built static OpenSSL 3.6.5
+# shim, not the reference runtime pack's old dlopen shim. build-ohos-all.sh
+# installs it into the runtime pack before stage 4; this assertion keeps a
+# future regression from shipping.
+verify_sdk_crypto_shim() {
+  local tarball="$1" tmp shim
+  tmp="$(mktemp -d)"
+  shim="$tmp/libSystem.Security.Cryptography.Native.OpenSsl.so"
+  if ! python3 - "$tarball" "$shim" <<'PY'
+import sys, tarfile
+tarball, out = sys.argv[1:3]
+with tarfile.open(tarball, "r:gz") as t:
+    m = next((m for m in t.getmembers()
+              if m.isfile() and m.name.endswith("/libSystem.Security.Cryptography.Native.OpenSsl.so")), None)
+    if m is None:
+        sys.exit(f"missing libSystem.Security.Cryptography.Native.OpenSsl.so in {tarball}")
+    with open(out, "wb") as f:
+        f.write(t.extractfile(m).read())
+PY
+  then
+    rm -rf "$tmp"
+    die "SDK tarball $tarball does not contain the crypto shim"
+  fi
+  verify_static_crypto_shim "$shim" "SDK shared framework"
+  rm -rf "$tmp"
+}
+
 # MSBuild named pipes are hardcoded to /tmp on Unix; OpenHarmony denies AF_UNIX
 # bind() there (EACCES) so task hosts / the MSBuild server / worker nodes crash
 # (exit 134) and the parent fails with MSB4216 after 30 s x 5 retries. The Roslyn
@@ -161,6 +188,7 @@ python3 "$SCRIPT_DIR/patch-msbuild-pipe.py" \
 sdk_tb=$(find "$SDK_REPO/artifacts" -maxdepth 5 -name "dotnet-sdk-*-$RID.tar.gz" | head -1)
 [ -n "$sdk_tb" ] || die "SDK build produced no dotnet-sdk-*-$RID.tar.gz shipping tarball under $SDK_REPO/artifacts"
 verify_sdk_tarball_arch "$sdk_tb"
+verify_sdk_crypto_shim "$sdk_tb"
 sign_all "$sdk_tb"
 
 # ---- 5. selfsign release assets (prebuilt signing tools) --------------------
