@@ -9,7 +9,7 @@ CI anti-regression and cleanup.
 | Repo | Branch | Head | Purpose |
 |---|---|---|---|
 | `sdk-ohos` | `feature/openharmony` | `4ca995e455` + r2 follow-ups | development line; r2 pins, install/codesign fixes, AOT cache input |
-| `sdk-ohos` | `release/ohos-11.0.100-r2` | `18b838a85c` | r2 SDK/workload line (SDK r2 + workload 1.0.2) |
+| `sdk-ohos` | `release/ohos-11.0.100-r2` | `2ddd802315` | r2 SDK/workload line (SDK r2 + workload 1.0.2; full 4-asset AOT list) |
 | `runtime-ohos` | `feature/openharmony` | `89d2daf44f7` | static OpenSSL 3.6.5 default; keeps `-aotstaticopenssl`; CI shim checks |
 | `runtime-ohos` | `release/ohos-11.0.0` | `51d780a07de` | GA release line, net static-crypto fix |
 | `runtime-ohos` | `release/ohos-11.0.1-r2` | `d8fd68fa402` | source branch for a future 11.0.1 servicing refresh |
