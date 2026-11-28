@@ -9,7 +9,7 @@ CI anti-regression and cleanup.
 | Repo | Branch | Head | Purpose |
 |---|---|---|---|
 | `sdk-ohos` | `feature/openharmony` | `4ca995e455` + r2 follow-ups | development line; r2 pins, install/codesign fixes, AOT cache input |
-| `sdk-ohos` | `release/ohos-11.0.100-r2` | `d725b1f6b2` | r2 SDK/workload line (SDK r2 + workload 1.0.2) |
+| `sdk-ohos` | `release/ohos-11.0.100-r2` | `18b838a85c` | r2 SDK/workload line (SDK r2 + workload 1.0.2) |
 | `runtime-ohos` | `feature/openharmony` | `89d2daf44f7` | static OpenSSL 3.6.5 default; keeps `-aotstaticopenssl`; CI shim checks |
 | `runtime-ohos` | `release/ohos-11.0.0` | `51d780a07de` | GA release line, net static-crypto fix |
 | `runtime-ohos` | `release/ohos-11.0.1-r2` | `d8fd68fa402` | source branch for a future 11.0.1 servicing refresh |
@@ -24,7 +24,7 @@ CI anti-regression and cleanup.
 | OHOS static shim cross-build | `46166348689` success: 5,236,536 B, OpenSSL 3.6.5, only `libc.so`, 0 `CryptoNative_Lock` |
 | Linux no-regression shim check | `46185275703` success: 213,352 B dlopen shim, only `libc.so.6`, 0 lock |
 | OHOS static shim check | `46185582039` success: 5,236,536 B, 409 entry points, OpenSSL 3.6.5, only `libc.so`, 0 `CryptoNative_Lock` |
-| Kit r2 clean install | local clean root: SDK r2 + workload 1.0.2, JIT HAP signed/installed/started (pid 12526) |
+| Kit r2 clean install | local clean root: SDK r2 + workload 1.0.2, JIT HAP signed/installed/started (pid 12526); r2 branch dry-run resolves the r2 URLs |
 | Dynamic console probe | `hashpar`, `x509par`, `https` pass with app-local OpenSSL 3.5.9 |
 | Dynamic HAP probe | HAP contains the dynamic shim + app-local libs in `libs/arm64-v8a/`; signed HAP installs and the managed app starts |
 
