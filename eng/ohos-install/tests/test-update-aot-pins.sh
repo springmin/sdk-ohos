@@ -6,6 +6,11 @@ W="$(cd "$(dirname "$0")/../../.." && pwd)"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/update-aot-pins.XXXXXX")"
 trap 'rm -rf "$TMP"' 0
 
+# The fixture exercises the -rtm AOT line. The current dev/release line pins
+# the plain 11.0.0 mirror, whose asset names overlap the base runtime line and
+# would make the shared-pin guard reject every synthetic digest.
+AOT_PACKS_VERSION=11.0.0-rtm
+export AOT_PACKS_VERSION
 # shellcheck source=../versions.env
 . "$W/eng/ohos-install/versions.env"
 ASSETS="$(aot_packs_assets "$AOT_PACKS_VERSION")"
