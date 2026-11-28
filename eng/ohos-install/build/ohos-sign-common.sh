@@ -29,3 +29,49 @@ sign_all() {
   ensure_selfsign
   python3 "$SCRIPT_DIR/sign-ohos-pre.py" "$SELFSIGN_BIN" "$@" || die "signing failed"
 }
+
+# verify_static_crypto_shim <shim> <label>
+#
+# The OpenHarmony shared crypto shim must be the source-built static OpenSSL
+# 3.6.5 library, not the reference pack's old dlopen shim. The full build used
+# to package the reference copy in the runtime pack/SDK; this check is the
+# guard for the replacement step and the stage-4 SDK assertion.
+verify_static_crypto_shim() {
+  local shim="$1" label="$2" size="" strings_file="" symbols_file="" nm_tool=""
+  [ -f "$shim" ] || die "$label: crypto shim missing: $shim"
+  size="$(stat -c%s "$shim" 2>/dev/null || echo 0)"
+  [ "${size:-0}" -gt 1000000 ] \
+    || die "$label: crypto shim is only $size B; expected the static OpenSSL build (>1 MB), not the dlopen shim"
+  strings_file="$WORK/.crypto-shim-strings.$$"
+  symbols_file="$WORK/.crypto-shim-symbols.$$"
+  strings "$shim" > "$strings_file" 2>/dev/null || true
+  if ! grep -q 'OpenSSL 3.6.5' "$strings_file"; then
+    rm -f "$strings_file" "$symbols_file"
+    die "$label: crypto shim does not carry OpenSSL 3.6.5"
+  fi
+  if readelf -d "$shim" 2>/dev/null | grep -E 'NEEDED.*(libssl|libcrypto)'; then
+    rm -f "$strings_file" "$symbols_file"
+    die "$label: crypto shim links OpenSSL dynamically instead of statically"
+  fi
+  for candidate in llvm-nm nm; do
+    if command -v "$candidate" >/dev/null 2>&1; then nm_tool="$candidate"; break; fi
+  done
+  if [ -z "$nm_tool" ] && [ -n "${OHOS_NDK_HOME:-}" ] && [ -x "$OHOS_NDK_HOME/native/llvm/bin/llvm-nm" ]; then
+    nm_tool="$OHOS_NDK_HOME/native/llvm/bin/llvm-nm"
+  fi
+  if [ -n "$nm_tool" ]; then
+    "$nm_tool" -D --defined-only "$shim" > "$symbols_file" 2>/dev/null || true
+    if ! grep -q 'CryptoNative_' "$symbols_file"; then
+      rm -f "$strings_file" "$symbols_file"
+      die "$label: crypto shim has no CryptoNative_ entry points"
+    fi
+    if grep -q 'CryptoNative_Lock' "$symbols_file"; then
+      rm -f "$strings_file" "$symbols_file"
+      die "$label: crypto shim exports CryptoNative_Lock (the global crypto lock must be gone)"
+    fi
+  else
+    info "WARN: $label: no nm/llvm-nm available; skipped the lock export check"
+  fi
+  rm -f "$strings_file" "$symbols_file"
+  info "static crypto shim OK ($label, $size B, OpenSSL 3.6.5, no global lock)"
+}
