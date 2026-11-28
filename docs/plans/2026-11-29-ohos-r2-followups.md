@@ -25,6 +25,8 @@ CI anti-regression and cleanup.
 | Linux no-regression shim check | `46185275703` success: 213,352 B dlopen shim, only `libc.so.6`, 0 lock |
 | OHOS static shim check | `46185582039` success: 5,236,536 B, 409 entry points, OpenSSL 3.6.5, only `libc.so`, 0 `CryptoNative_Lock` |
 | Kit r2 clean install | local clean root: SDK r2 + workload 1.0.2, JIT HAP signed/installed/started (pid 12526); r2 branch dry-run resolves the r2 URLs |
+| Dev full source build | `46182205237` success: `dotnet-sdk-12.0.100-openharmony-arm64.tar.gz` (the dev branch is the .NET 12 line) |
+| r2 full source build | `46187451990` (run from `release/ohos-11.0.100-r2`; the .NET 11 source proof) |
 | Dynamic console probe | `hashpar`, `x509par`, `https` pass with app-local OpenSSL 3.5.9 |
 | Dynamic HAP probe | HAP contains the dynamic shim + app-local libs in `libs/arm64-v8a/`; signed HAP installs and the managed app starts |
 
@@ -40,8 +42,9 @@ CI anti-regression and cleanup.
 
 ## Open items
 
-- Full source build from the dev line: run `46182205237` (in progress when this
-  note was written; fill in the final status before closing the release).
+- r2 full source build: `46187451990` (the dev full build already succeeded,
+  but the dev line now produces SDK 12.0.100; the .NET 11 r2 source proof must
+  come from `release/ohos-11.0.100-r2`).
 - In-HAP probe result: `dotnet-status.txt` is inside the app sandbox and
   `hdc shell` cannot read `/data/app` on this image. The console probe remains
   the functional evidence; surface the result in the canvas or add a status
