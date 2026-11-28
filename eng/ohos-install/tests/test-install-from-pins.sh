@@ -102,5 +102,47 @@ else
     fail "dotnet host missing after install"
 fi
 
+# 5. The default download URL honours SDK_RELEASE_TAG from versions.env.
+cat > "$TMP/fake-dotnet-install.sh" <<'EOF'
+#!/bin/sh
+set -eu
+url=""
+inst=""
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --url) url="$2"; shift 2 ;;
+        --install-dir) inst="$2"; shift 2 ;;
+        *) shift ;;
+    esac
+done
+printf '%s\n' "$url" > "$FAKE_URL_FILE"
+mkdir -p "$inst/sdk/11.0.100"
+printf '11.0.100\n' > "$inst/sdk/11.0.100/.version"
+cat > "$inst/dotnet" <<'INNER'
+#!/bin/sh
+if [ "${1:-}" = "--list-runtimes" ]; then
+    echo "Microsoft.NETCore.App 11.0.100 [/fake]"
+fi
+if [ "${1:-}" = "--list-sdks" ]; then
+    echo "11.0.100 [/fake/sdk]"
+fi
+exit 0
+INNER
+chmod +x "$inst/dotnet"
+EOF
+chmod +x "$TMP/fake-dotnet-install.sh"
+mkdir -p "$TMP/home3"
+: > "$TMP/home3/.profile"
+: > "$TMP/home3/.bashrc"
+if out="$(HOME="$TMP/home3" INSTALL_DIR="$TMP/inst3" SIGN_MODE=none         DOTNET_INSTALL_SH="$TMP/fake-dotnet-install.sh"         FAKE_URL_FILE="$TMP/default-url.txt"         sh "$OHOS_DIR/install-dotnet-from-pins.sh" sdk 2>&1)"; then
+    if grep -q 'v11.0.100-openharmony-r2' "$TMP/default-url.txt" 2>/dev/null; then
+        pass "default SDK URL honours SDK_RELEASE_TAG"
+    else
+        fail "default SDK URL ignored SDK_RELEASE_TAG: $(cat "$TMP/default-url.txt" 2>/dev/null)"
+    fi
+else
+    fail "default-URL install failed: $out"
+fi
+
 printf 'test-install-from-pins: passed=%d failed=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

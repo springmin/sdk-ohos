@@ -44,13 +44,13 @@ case "$ARG" in
         VERSION="${SDK_VERSION}"
         SHA="${SDK_TARBALL_SHA256:-}"
         DEFAULT_FILE="dotnet-sdk-${SDK_VERSION}-${RID}.tar.gz"
-        DEFAULT_TAG="v${SDK_VERSION}-ohos"
+        DEFAULT_TAG="${SDK_RELEASE_TAG:-v${SDK_VERSION}-ohos}"
         ;;
     runtime)
         VERSION="${RT_VERSION}"
         SHA="${RUNTIME_TARBALL_SHA256:-}"
         DEFAULT_FILE="dotnet-runtime-${RT_VERSION}-${RID}.tar.gz"
-        DEFAULT_TAG="v${RT_VERSION}-ohos"
+        DEFAULT_TAG="${RUNTIME_RELEASE_TAG:-v${RT_VERSION}-ohos}"
         ;;
     *)
         die "usage: sh $0 [sdk|runtime]"
