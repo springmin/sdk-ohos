@@ -27,6 +27,7 @@ CI anti-regression and cleanup.
 | Kit r2 clean install | local clean root: SDK r2 + workload 1.0.2, JIT HAP signed/installed/started (pid 12526); r2 branch dry-run resolves the r2 URLs |
 | Dev full source build | `46182205237` success: `dotnet-sdk-12.0.100-openharmony-arm64.tar.gz` (the dev branch is the .NET 12 line) |
 | r2 full source build | `46187451990` (run from `release/ohos-11.0.100-r2`; the .NET 11 source proof) |
+| Installer/codesign offline tests | `46188830288` success; the AOT pin-update fixture now runs against the `-rtm` line |
 | Dynamic console probe | `hashpar`, `x509par`, `https` pass with app-local OpenSSL 3.5.9 |
 | Dynamic HAP probe | HAP contains the dynamic shim + app-local libs in `libs/arm64-v8a/`; signed HAP installs and the managed app starts |
 
