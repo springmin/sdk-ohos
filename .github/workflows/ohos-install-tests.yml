@@ -75,3 +75,7 @@ jobs:
       - name: AOT mirror pin update (local SHA256SUMS)
         if: ${{ !cancelled() }}
         run: sh eng/ohos-install/tests/test-update-aot-pins.sh
+
+      - name: Full-build static shim replacement
+        if: ${{ !cancelled() }}
+        run: sh eng/ohos-install/tests/test-fullbuild-shim-replace.sh
