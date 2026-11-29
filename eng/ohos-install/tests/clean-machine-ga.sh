@@ -325,7 +325,8 @@ sign_and_start() { # <hap> <label>
     "$_hdc" install -r "$_signed" > "$LOG_DIR/${_label}-install.log" 2>&1 || { tail -20 "$LOG_DIR/${_label}-install.log"; die "$_label install failed"; }
     "$_hdc" shell hilog -r >/dev/null 2>&1 || true
     "$_hdc" shell aa start -a EntryAbility -b mauidemo.dotnet.springmin.com > "$LOG_DIR/${_label}-start.log" 2>&1 || true
-    sleep 8
+    # The 11.0.1 aspnet pack cold start can exceed the original 8 s on this device.
+    sleep 12
     _pid="$("$_hdc" shell pidof mauidemo.dotnet.springmin.com 2>/dev/null | tr -d '\r' | head -1)"
     [ -n "$_pid" ] || die "$_label app is not running"
     "$_hdc" shell hilog -x 2>/dev/null | grep -q 'canvas presented' || die "$_label canvas not presented"
