@@ -244,11 +244,11 @@ run_826() { # <log>
     _attempt=1
     while [ "$_attempt" -le 3 ]; do
         ( cd "$OHOS_WORKLOAD_DIR/test/maui-platform-verify" && rm -rf obj bin && \
-          "$CLEAN_DOTNET/dotnet" build -m:1 -nodeReuse:false -v:q /p:UseSharedCompilation=false && \
-          "$CLEAN_DOTNET/dotnet" bin/Debug/net11.0/verify.dll ) > "$1" 2>&1
+          timeout 900 "$CLEAN_DOTNET/dotnet" build -m:1 -nodeReuse:false -v:q /p:UseSharedCompilation=false && \
+          timeout 600 "$CLEAN_DOTNET/dotnet" bin/Debug/net11.0/verify.dll ) > "$1" 2>&1
         _rc=$?
         [ "$_rc" -eq 0 ] && return 0
-        if grep -q '"csc" exited with code 139' "$1"; then
+        if [ "$_rc" -eq 124 ] || grep -q '"csc" exited with code 139' "$1"; then
             log "WARN: 826 csc crash (attempt $_attempt/3); retrying"
             _attempt=$((_attempt + 1))
             sleep 10
@@ -284,13 +284,13 @@ if [ "$SKIP_JIT" != 1 ]; then
     _attempt=1
     while [ "$_attempt" -le 3 ]; do
         ( cd "$OHOS_WORKLOAD_DIR/test/hello-maui-app" && rm -rf obj bin && \
-          "$CLEAN_DOTNET/dotnet" publish hello-maui-app.csproj -c Release -r openharmony-arm64 -m:1 -nodeReuse:false \
+          timeout 1800 "$CLEAN_DOTNET/dotnet" publish hello-maui-app.csproj -c Release -r openharmony-arm64 -m:1 -nodeReuse:false \
             -p:OpenHarmonyUIPage=pages/Index -p:OpenHarmonyHapPackage=true \
             -f net11.0-openharmony26.0 -p:OpenHarmonyRuntimeMode=jit -p:InvariantGlobalization=true ) \
             > "$LOG_DIR/jit-publish.log" 2>&1
         _rc=$?
         if [ "$_rc" -eq 0 ]; then _jit_ok=1; break; fi
-        if grep -q '"csc" exited with code 139' "$LOG_DIR/jit-publish.log"; then
+        if [ "$_rc" -eq 124 ] || grep -q '"csc" exited with code 139' "$LOG_DIR/jit-publish.log"; then
             log "WARN: JIT publish csc crash (attempt $_attempt/3); retrying"
             _attempt=$((_attempt + 1))
             sleep 10
