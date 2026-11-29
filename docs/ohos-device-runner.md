@@ -14,6 +14,15 @@ device runner (`ohos-arm64-01`). Two runner properties shape the workflow:
 
 ## Workflow rules
 
+- `ohos-clean-machine-ga` has `use_local_sources` (default `true`): it runs
+  from `/data/storage/el2/base/tmp/opencode/sdk-r3-release` and
+  `/storage/Users/currentUser/springsources/ohos-workload`, so no GitHub clone
+  is needed. Set `false` to exercise the gh-proxy clone path.
+- The workflow sets `KEEP=1` so a failed gate leaves `CLEAN_ROOT/logs` on the
+  runner for triage. `skip_aot=true` is the escape hatch for the known
+  intermittent `csc` hang/crash in the AOT publish; the local full gate remains
+  the AOT evidence.
+
 - Clone repositories through the mirror, not `actions/checkout`:
 
   ```sh
