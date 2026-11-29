@@ -76,18 +76,11 @@ jobs:
             https://gh-proxy.com/https://github.com/springmin/ohos-workload.git \
             "${{ runner.temp }}/ohos-src/ohos-workload"
 
-      - name: Check out maui-ohos slice
-        run: |
-          rm -rf "${{ runner.temp }}/ohos-src/maui-ohos"
-          git clone --depth 1 --branch slice/11.0.10 \
-            https://gh-proxy.com/https://github.com/springmin/maui-ohos.git \
-            "${{ runner.temp }}/ohos-src/maui-ohos"
-
       - name: Run the clean-machine GA gate
         env:
           CLEAN_ROOT: ${{ runner.temp }}/ohos-clean-ga
           OHOS_WORKLOAD_DIR: ${{ runner.temp }}/ohos-src/ohos-workload
-          MAUI_SLICE_DIR: ${{ runner.temp }}/ohos-src/maui-ohos/src/Core/src/Platform/OpenHarmony
+          MAUI_SLICE_DIR: /storage/Users/currentUser/springsources/maui-ohos/src/Core/src/Platform/OpenHarmony
           # The device runner cannot download large GitHub release assets
           # (SSL EOF); use the locally verified AOT feed.
           AOT_ASSETS: /data/storage/el2/base/tmp/opencode/aot-assets-11
