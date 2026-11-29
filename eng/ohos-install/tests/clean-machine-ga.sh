@@ -238,9 +238,22 @@ if [ "$SKIP_826" != 1 ] || [ "$SKIP_JIT" != 1 ] || [ "$SKIP_AOT" != 1 ]; then
 fi
 
 run_826() { # <log>
-    ( cd "$OHOS_WORKLOAD_DIR/test/maui-platform-verify" && rm -rf obj bin && \
-      "$CLEAN_DOTNET/dotnet" build -m:1 -nodeReuse:false -v:q /p:UseSharedCompilation=false && \
-      "$CLEAN_DOTNET/dotnet" bin/Debug/net11.0/verify.dll ) > "$1" 2>&1
+    _attempt=1
+    while [ "$_attempt" -le 3 ]; do
+        ( cd "$OHOS_WORKLOAD_DIR/test/maui-platform-verify" && rm -rf obj bin && \
+          "$CLEAN_DOTNET/dotnet" build -m:1 -nodeReuse:false -v:q /p:UseSharedCompilation=false && \
+          "$CLEAN_DOTNET/dotnet" bin/Debug/net11.0/verify.dll ) > "$1" 2>&1
+        _rc=$?
+        [ "$_rc" -eq 0 ] && return 0
+        if grep -q '"csc" exited with code 139' "$1"; then
+            log "WARN: 826 csc crash (attempt $_attempt/3); retrying"
+            _attempt=$((_attempt + 1))
+            sleep 10
+            continue
+        fi
+        return "$_rc"
+    done
+    return 1
 }
 
 if [ "$SKIP_826" != 1 ]; then
@@ -264,11 +277,25 @@ fi
 JIT_HAP=""
 if [ "$SKIP_JIT" != 1 ]; then
     log "== JIT publish =="
-    ( cd "$OHOS_WORKLOAD_DIR/test/hello-maui-app" && rm -rf obj bin && \
-      "$CLEAN_DOTNET/dotnet" publish hello-maui-app.csproj -c Release -r openharmony-arm64 -m:1 -nodeReuse:false \
-        -p:OpenHarmonyUIPage=pages/Index -p:OpenHarmonyHapPackage=true \
-        -f net11.0-openharmony26.0 -p:OpenHarmonyRuntimeMode=jit -p:InvariantGlobalization=true ) \
-        > "$LOG_DIR/jit-publish.log" 2>&1 || { tail -40 "$LOG_DIR/jit-publish.log"; die "JIT publish failed"; }
+    _jit_ok=0
+    _attempt=1
+    while [ "$_attempt" -le 3 ]; do
+        ( cd "$OHOS_WORKLOAD_DIR/test/hello-maui-app" && rm -rf obj bin && \
+          "$CLEAN_DOTNET/dotnet" publish hello-maui-app.csproj -c Release -r openharmony-arm64 -m:1 -nodeReuse:false \
+            -p:OpenHarmonyUIPage=pages/Index -p:OpenHarmonyHapPackage=true \
+            -f net11.0-openharmony26.0 -p:OpenHarmonyRuntimeMode=jit -p:InvariantGlobalization=true ) \
+            > "$LOG_DIR/jit-publish.log" 2>&1
+        _rc=$?
+        if [ "$_rc" -eq 0 ]; then _jit_ok=1; break; fi
+        if grep -q '"csc" exited with code 139' "$LOG_DIR/jit-publish.log"; then
+            log "WARN: JIT publish csc crash (attempt $_attempt/3); retrying"
+            _attempt=$((_attempt + 1))
+            sleep 10
+            continue
+        fi
+        break
+    done
+    [ "$_jit_ok" = 1 ] || { tail -40 "$LOG_DIR/jit-publish.log"; die "JIT publish failed"; }
     grep -q 'OpenHarmony: signed' "$LOG_DIR/jit-publish.log" || die "JIT publish did not sign the hap"
     JIT_HAP="$OHOS_WORKLOAD_DIR/test/hello-maui-app/bin/Release/net11.0-openharmony26.0/openharmony-arm64/hello-maui-app.hap"
     [ -f "$JIT_HAP" ] || die "JIT hap missing"
@@ -329,12 +356,24 @@ if [ "$SKIP_AOT" != 1 ]; then
     AOT_WORKDIR="$CLEAN_ROOT/aot-work"
     rm -rf "$AOT_WORKDIR"; mkdir -p "$AOT_WORKDIR/feed"
     cp -f "$CLEAN_ROOT/aot-feed"/*.nupkg "$AOT_WORKDIR/feed/"
-    ( cd "$OHOS_WORKLOAD_DIR/test/hello-maui-app" && rm -rf obj bin )
-    (
-        cd "$OHOS_WORKLOAD_DIR"
-        AOT_WORKDIR="$AOT_WORKDIR" DOTNET="$CLEAN_DOTNET/dotnet" sh test/hello-maui-app/publish-aot.sh
-    ) > "$LOG_DIR/aot-publish.log" 2>&1 || { tail -40 "$LOG_DIR/aot-publish.log"; die "AOT publish failed"; }
-    grep -q 'EXIT=0' "$AOT_WORKDIR/publish-aot.log" || die "AOT publish EXIT != 0"
+    _aot_ok=0
+    _attempt=1
+    while [ "$_attempt" -le 3 ]; do
+        ( cd "$OHOS_WORKLOAD_DIR/test/hello-maui-app" && rm -rf obj bin )
+        (
+            cd "$OHOS_WORKLOAD_DIR"
+            AOT_WORKDIR="$AOT_WORKDIR" DOTNET="$CLEAN_DOTNET/dotnet" sh test/hello-maui-app/publish-aot.sh
+        ) > "$LOG_DIR/aot-publish.log" 2>&1
+        if grep -q 'EXIT=0' "$AOT_WORKDIR/publish-aot.log" 2>/dev/null; then _aot_ok=1; break; fi
+        if grep -q '"csc" exited with code 139' "$LOG_DIR/aot-publish.log" "$AOT_WORKDIR/publish-aot.log" 2>/dev/null; then
+            log "WARN: AOT publish csc crash (attempt $_attempt/3); retrying"
+            _attempt=$((_attempt + 1))
+            sleep 10
+            continue
+        fi
+        break
+    done
+    [ "$_aot_ok" = 1 ] || { tail -40 "$LOG_DIR/aot-publish.log"; die "AOT publish failed"; }
     AOT_HAP="$OHOS_WORKLOAD_DIR/test/hello-maui-app/bin/Release/net11.0-openharmony26.0/openharmony-arm64/hello-maui-app.hap"
     [ -f "$AOT_HAP" ] || die "AOT hap missing"
     [ -f "$OHOS_WORKLOAD_DIR/test/hello-maui-app/bin/Release/net11.0-openharmony26.0/openharmony-arm64/publish/libhello-maui-app.so" ] \
