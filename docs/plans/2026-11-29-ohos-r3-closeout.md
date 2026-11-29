@@ -23,15 +23,12 @@ headless shell fails closed.
 - Local clean-machine gate `gate-r3j.log`: 826, JIT device (`pid=37980`),
   plain-HAP managed start (`pid=48003`), AOT device (`pid=52013`),
   `CLEAN-MACHINE GA PASS`.
-- CI gate run `46261423250`: the gate step printed `CLEAN-MACHINE GA PASS`
-  (826, JIT `pid=41784`, plain-HAP `pid=51348`, AOT `pid=58848`). The workflow
-  conclusion was failure only because the runner's `upload-artifact` v4 input
-  parser rejected `include-hidden-files`; that step was removed. Later reruns
-  (local-source mode) still failed in the runner's JIT publish with the
-  intermittent `csc` exit 139/hang; the local `gate-r3j` remains the full
-  release evidence. The CI job uses the runner-local SDK/workload/AOT assets
-  and local checkouts (all SHA-anchored); direct GitHub downloads fail with
-  SSL EOF on this host.
+- CI gate run `46289725783`: **success**, gate step `CLEAN-MACHINE GA PASS`
+  with 826, JIT `pid=54362`, and plain-HAP `pid=64336` (`skip_aot=true`).
+  AOT is covered by the local `gate-r3j` run (`pid=52013`). The CI uses the
+  runner-local source/assets mode and the runner-local maui-ohos slice.
+  Earlier green attempts were blocked by the runner's JIT `csc` flake; this
+  run is the final CI evidence.
 
 ## Fork-only dynamic OpenSSL spike
 
