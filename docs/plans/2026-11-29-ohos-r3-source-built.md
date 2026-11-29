@@ -10,7 +10,7 @@ source-built static OpenSSL 3.6.5 shim.
 | SDK `dotnet-sdk-11.0.100-openharmony-arm64.tar.gz` | `v11.0.100-openharmony-r3` | 191,827,782 B / `f203089f234d7d62…` |
 | Runtime `dotnet-runtime-11.0.0-openharmony-arm64.tar.gz` | `v11.0.100-openharmony-r3` | 34 MB / `c632a82d4541622f…` |
 | Workload `openharmony-workload-1.0.4.tar.gz` | `workload-1.0.4` | 52,968,410 B / `98aa7f453213252b…` |
-| Kit `kit-manifest.json` | `kit-11.0.100-maui-11.0.10-r3` | `1cfa90f2e91ee1f6…` |
+| Kit `kit-manifest.json` | `kit-11.0.100-maui-11.0.10-r3` | `fbf46e538ef558cd…` |
 
 The SDK shared-framework shim is the source-built static OpenSSL 3.6.5 build:
 5,285,880 B before the install signing pass, 5,289,976 B after the gate's
@@ -22,7 +22,7 @@ The SDK shared-framework shim is the source-built static OpenSSL 3.6.5 build:
 | Check | Result |
 |---|---|
 | Source full build `46202710018` | success; stage-4 assertion: `static crypto shim OK (SDK shared framework, 5285880 B, OpenSSL 3.6.5, no global lock)` |
-| r3 clean gate (local `gate-r3e.log`) | 826, JIT publish/device, plain-HAP managed start, AOT publish/device, `CLEAN-MACHINE GA PASS` |
+| r3 clean gate (local `gate-r3j.log`) | 826, JIT publish/device, plain-HAP managed start, AOT publish/device, `CLEAN-MACHINE GA PASS` |
 | r3 SDK shim assertion in the gate | `SDK crypto shim OK (5289976 B, OpenSSL 3.6.5, no global lock)` |
 | Plain-HAP default shell | `test/plain-hap-probe` (no `OpenHarmonyUIPage`, no ets shell) reaches managed `Main`: `plain HAP managed start OK` |
 | r2 clean gate `46166435898` | previous line, 826/JIT/real AOT/device |
