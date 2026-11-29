@@ -72,10 +72,21 @@ jobs:
             https://gh-proxy.com/https://github.com/springmin/ohos-workload.git \
             "$GITHUB_WORKSPACE/ohos-workload"
 
+      - name: Check out maui-ohos slice
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/maui-ohos"
+          git clone --depth 1 --branch slice/11.0.10 \
+            https://gh-proxy.com/https://github.com/springmin/maui-ohos.git \
+            "$GITHUB_WORKSPACE/maui-ohos"
+
       - name: Run the clean-machine GA gate
         env:
           CLEAN_ROOT: ${{ runner.temp }}/ohos-clean-ga
           OHOS_WORKLOAD_DIR: ${{ github.workspace }}/ohos-workload
+          MAUI_SLICE_DIR: ${{ github.workspace }}/maui-ohos/src/Core/src/Platform/OpenHarmony
+          # The device runner cannot download large GitHub release assets
+          # (SSL EOF); use the locally verified AOT feed.
+          AOT_ASSETS: /data/storage/el2/base/tmp/opencode/aot-assets-11
           SDK_TARBALL: ${{ inputs.sdk_tarball != '' && inputs.sdk_tarball || 'https://github.com/springmin/sdk-ohos/releases/download/v11.0.100-openharmony-r3/dotnet-sdk-11.0.100-openharmony-arm64.tar.gz' }}
           WORKLOAD_BUNDLE: ${{ inputs.workload_bundle != '' && inputs.workload_bundle || 'https://github.com/springmin/sdk-ohos/releases/download/workload-1.0.4/openharmony-workload-1.0.4.tar.gz' }}
           SDK_TARBALL_SHA256: ${{ inputs.sdk_sha256 != '' && inputs.sdk_sha256 || 'f203089f234d7d623d097c863b0867f5e8f771b6e53cff1829249eb9d9a238e9' }}
