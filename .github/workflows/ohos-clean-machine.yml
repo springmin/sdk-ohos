@@ -62,8 +62,16 @@ jobs:
           ref: ${{ inputs.sdk_ref }}
           persist-credentials: false
 
+      # The self-hosted device runner cannot reach github.com directly for a
+      # fresh clone (SSL EOF); route checkout through the same gh-proxy mirror
+      # the installer uses. The sdk-ohos checkout above is normally cached.
+      - name: Route git through the GitHub mirror
+        run: |
+          git config --global url."https://gh-proxy.com/https://github.com/".insteadOf "https://github.com/"
+
       - name: Check out ohos-workload
         uses: actions/checkout@v4
+        timeout-minutes: 20
         with:
           repository: springmin/ohos-workload
           path: ohos-workload
