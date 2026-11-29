@@ -56,26 +56,21 @@ jobs:
     runs-on: [self-hosted, openharmony]
     timeout-minutes: 120
     steps:
-      - name: Check out sdk-ohos
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.sdk_ref }}
-          persist-credentials: false
-
       # The self-hosted device runner cannot reach github.com directly for a
-      # fresh clone (SSL EOF); route checkout through the same gh-proxy mirror
-      # the installer uses. The sdk-ohos checkout above is normally cached.
-      - name: Route git through the GitHub mirror
+      # fresh clone (SSL EOF). Clone through the same gh-proxy mirror the
+      # installer uses instead of actions/checkout.
+      - name: Check out sdk-ohos
         run: |
-          git config --global url."https://gh-proxy.com/https://github.com/".insteadOf "https://github.com/"
+          rm -rf "$GITHUB_WORKSPACE"/* "$GITHUB_WORKSPACE"/.[!.]* 2>/dev/null || true
+          git clone --depth 1 --branch "${{ inputs.sdk_ref }}" \
+            https://gh-proxy.com/https://github.com/springmin/sdk-ohos.git "$GITHUB_WORKSPACE"
 
       - name: Check out ohos-workload
-        uses: actions/checkout@v4
-        timeout-minutes: 20
-        with:
-          repository: springmin/ohos-workload
-          path: ohos-workload
-          persist-credentials: false
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/ohos-workload"
+          git clone --depth 1 \
+            https://gh-proxy.com/https://github.com/springmin/ohos-workload.git \
+            "$GITHUB_WORKSPACE/ohos-workload"
 
       - name: Run the clean-machine GA gate
         env:
