@@ -53,3 +53,17 @@ Dynamic app-local remains a servicing/portability option, not the GA default.
   off-device T15 coverage; keep both when changing the default page.
 - An 11.0.1 servicing refresh still needs the same full build/gate sequence on
   `release/ohos-11.0.101-r2`; published 11.0.1 assets predate the fix.
+
+## 11.0.1 servicing refresh
+
+The 11.0.1 line was refreshed from source by full build `46272738418`:
+SDK `11.0.101` (`6a09613f…`), runtime `11.0.1` (`e86da8e5…`), workload
+`1.0.5` (`5d3c1490…`, `Microsoft.OpenHarmony.Sdk 1.0.2`), AOT
+`aot-packs-11.0.1`, and kit `kit-11.0.101-maui-11.0.10-r2` (`2c3eb9ff…`).
+Local gate `gate-11.0.1.log` passed 826/JIT/plain (`pid=39308`) with AOT
+skipped; a separate AOT publish/device run passed (`pid=58009`, canvas
+presented) and the link checks are `SystemNative_`=0 / `openharmony_app_main`=1.
+
+`origin/feature/openharmony` is at `ccb18e0513` (r2 pins + the full-build
+3.6.5 shim fix), so the feature line stays r2 + cherry-pick. `dotnet/runtime#136206`
+remains `REVIEW_REQUIRED` and CI-only; the dynamic OpenSSL spike is fork-only.
