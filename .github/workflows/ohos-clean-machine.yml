@@ -110,4 +110,4 @@ jobs:
           name: ohos-clean-machine-logs
           path: ${{ runner.temp }}/ohos-clean-ga/logs
           if-no-files-found: warn
-          include-hidden-files: true
+          include-hidden-files: "true"

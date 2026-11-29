@@ -173,6 +173,9 @@ export NUGET_PACKAGES="$NUGET_DIR"
 export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
 export DOTNET_CLI_USE_MSBUILD_SERVER=0 MSBUILDDISABLENODEREUSE=1 UseSharedCompilation=false
 export MSBUILDUSESERVER=0 DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER=1
+# A ProjectReference restore can start twice for the same project and race on
+# obj/*.nuget.g.props on the device runner; keep restore sequential.
+export RestoreDisableParallel=true
 export DOTNET_NUGET_SIGNATURE_VERIFICATION=false
 export TMPDIR="$CLEAN_TMP"
 if [ -f "$HOST_HOME/.harmonybrew/etc/openssl@3/openssl.cnf" ]; then
