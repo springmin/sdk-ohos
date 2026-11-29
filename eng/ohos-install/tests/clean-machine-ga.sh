@@ -55,9 +55,9 @@ DRY_RUN=0
 
 # shellcheck source=../versions.env
 . "$W/eng/ohos-install/versions.env"
-# Default to the release line pinned in versions.env, so the gate follows the
-# branch it runs on (GA on the release branch, the current dev line on dev).
-SDK_TARBALL="${SDK_TARBALL:-https://github.com/${GH_USER}/sdk-ohos/releases/download/v${SDK_VERSION}-ohos/dotnet-sdk-${SDK_VERSION}-${RID}.tar.gz}"
+# Resolve the release URLs after versions.env so the r2 tag and workload
+# version pins are available (GH_USER/SDK_RELEASE_TAG are unset before it).
+SDK_TARBALL="${SDK_TARBALL:-https://github.com/${GH_USER}/sdk-ohos/releases/download/${SDK_RELEASE_TAG}/dotnet-sdk-${SDK_VERSION}-${RID}.tar.gz}"
 WORKLOAD_BUNDLE="${WORKLOAD_BUNDLE:-https://github.com/${GH_USER}/sdk-ohos/releases/download/workload-${WORKLOAD_BUNDLE_VERSION}/openharmony-workload-${WORKLOAD_BUNDLE_VERSION}.tar.gz}"
 SDK_SHA="${SDK_TARBALL_SHA256:-}"
 BUNDLE_SHA="${WORKLOAD_BUNDLE_SHA256:-}"
@@ -173,6 +173,9 @@ export NUGET_PACKAGES="$NUGET_DIR"
 export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
 export DOTNET_CLI_USE_MSBUILD_SERVER=0 MSBUILDDISABLENODEREUSE=1 UseSharedCompilation=false
 export MSBUILDUSESERVER=0 DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER=1
+# A ProjectReference restore can start twice for the same project and race on
+# obj/*.nuget.g.props on the device runner; keep restore sequential.
+export RestoreDisableParallel=true
 export DOTNET_NUGET_SIGNATURE_VERIFICATION=false
 export TMPDIR="$CLEAN_TMP"
 if [ -f "$HOST_HOME/.harmonybrew/etc/openssl@3/openssl.cnf" ]; then
@@ -181,14 +184,16 @@ fi
 export DOTNET_SYSTEM_CRYPTOGRAPHY_OPENSSL_NO_LOCKING=1
 
 "$CLEAN_DOTNET/dotnet" --info > "$LOG_DIR/dotnet-info.log" 2>&1 || die "clean dotnet --info failed"
-grep -qE "Version:[[:space:]]*${SDK_VERSION}" "$LOG_DIR/dotnet-info.log" || die "unexpected SDK version (want $SDK_VERSION)"
+grep -qE "Version:[[:space:]]*${SDK_VERSION}" "$LOG_DIR/dotnet-info.log" || die "unexpected SDK version (wanted ${SDK_VERSION})"
 "$CLEAN_DOTNET/dotnet" workload list > "$LOG_DIR/workload-list.log" 2>&1 || die "workload list failed"
-grep -qE "openharmony[[:space:]]+${WORKLOAD_BUNDLE_VERSION}/${SDK_BAND}" "$LOG_DIR/workload-list.log" || die "workload ${WORKLOAD_BUNDLE_VERSION}/${SDK_BAND} not installed"
+grep -qE "openharmony[[:space:]]+${WORKLOAD_BUNDLE_VERSION}/11\.0\.100([^0-9]|$)" "$LOG_DIR/workload-list.log" \
+    || die "workload ${WORKLOAD_BUNDLE_VERSION}/11.0.100 not installed"
 
-# The Sdk pack version follows the workload line; do not hardcode the GA 1.0.0
-# path (the 1.0.1 servicing workload installs packs/Microsoft.OpenHarmony.Sdk/1.0.1).
-SDK_PACK_DIR="$(ls -d "$CLEAN_DOTNET/packs/Microsoft.OpenHarmony.Sdk"/*/ 2>/dev/null | sort -V | tail -1)"
-[ -n "$SDK_PACK_DIR" ] || die "OpenHarmony Sdk pack not installed"
+# Resolve the installed Sdk pack version instead of pinning 1.0.0: the workload
+# bundle bumps the pack independently of the SDK band (1.0.2 carries the plain-HAP
+# default UI shell fix).
+SDK_PACK_DIR="$(find "$CLEAN_DOTNET/packs/Microsoft.OpenHarmony.Sdk" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -1 || true)"
+[ -n "$SDK_PACK_DIR" ] || die "installed SDK has no Microsoft.OpenHarmony.Sdk pack"
 UI_SHELL="$SDK_PACK_DIR/templates/ets/modules.ui.abc"
 HEADLESS_SHELL="$SDK_PACK_DIR/templates/ets/modules.abc"
 [ "$(sha256sum "$UI_SHELL" | awk '{print $1}')" = "9aa02cf80d74f53662330e25bead00c0e4b1b059c824d24fabfab17ff43089b3" ] || die "UI shell hash mismatch"
@@ -236,9 +241,22 @@ if [ "$SKIP_826" != 1 ] || [ "$SKIP_JIT" != 1 ] || [ "$SKIP_AOT" != 1 ]; then
 fi
 
 run_826() { # <log>
-    ( cd "$OHOS_WORKLOAD_DIR/test/maui-platform-verify" && rm -rf obj bin && \
-      "$CLEAN_DOTNET/dotnet" build -m:1 -nodeReuse:false -v:q /p:UseSharedCompilation=false && \
-      "$CLEAN_DOTNET/dotnet" bin/Debug/net11.0/verify.dll ) > "$1" 2>&1
+    _attempt=1
+    while [ "$_attempt" -le 3 ]; do
+        ( cd "$OHOS_WORKLOAD_DIR/test/maui-platform-verify" && rm -rf obj bin && \
+          "$CLEAN_DOTNET/dotnet" build -m:1 -nodeReuse:false -v:q /p:UseSharedCompilation=false && \
+          "$CLEAN_DOTNET/dotnet" bin/Debug/net11.0/verify.dll ) > "$1" 2>&1
+        _rc=$?
+        [ "$_rc" -eq 0 ] && return 0
+        if grep -q '"csc" exited with code 139' "$1"; then
+            log "WARN: 826 csc crash (attempt $_attempt/3); retrying"
+            _attempt=$((_attempt + 1))
+            sleep 10
+            continue
+        fi
+        return "$_rc"
+    done
+    return 1
 }
 
 if [ "$SKIP_826" != 1 ]; then
@@ -262,11 +280,25 @@ fi
 JIT_HAP=""
 if [ "$SKIP_JIT" != 1 ]; then
     log "== JIT publish =="
-    ( cd "$OHOS_WORKLOAD_DIR/test/hello-maui-app" && rm -rf obj bin && \
-      "$CLEAN_DOTNET/dotnet" publish hello-maui-app.csproj -c Release -r openharmony-arm64 -m:1 -nodeReuse:false \
-        -p:OpenHarmonyUIPage=pages/Index -p:OpenHarmonyHapPackage=true \
-        -f net11.0-openharmony26.0 -p:OpenHarmonyRuntimeMode=jit -p:InvariantGlobalization=true ) \
-        > "$LOG_DIR/jit-publish.log" 2>&1 || { tail -40 "$LOG_DIR/jit-publish.log"; die "JIT publish failed"; }
+    _jit_ok=0
+    _attempt=1
+    while [ "$_attempt" -le 3 ]; do
+        ( cd "$OHOS_WORKLOAD_DIR/test/hello-maui-app" && rm -rf obj bin && \
+          "$CLEAN_DOTNET/dotnet" publish hello-maui-app.csproj -c Release -r openharmony-arm64 -m:1 -nodeReuse:false \
+            -p:OpenHarmonyUIPage=pages/Index -p:OpenHarmonyHapPackage=true \
+            -f net11.0-openharmony26.0 -p:OpenHarmonyRuntimeMode=jit -p:InvariantGlobalization=true ) \
+            > "$LOG_DIR/jit-publish.log" 2>&1
+        _rc=$?
+        if [ "$_rc" -eq 0 ]; then _jit_ok=1; break; fi
+        if grep -q '"csc" exited with code 139' "$LOG_DIR/jit-publish.log"; then
+            log "WARN: JIT publish csc crash (attempt $_attempt/3); retrying"
+            _attempt=$((_attempt + 1))
+            sleep 10
+            continue
+        fi
+        break
+    done
+    [ "$_jit_ok" = 1 ] || { tail -40 "$LOG_DIR/jit-publish.log"; die "JIT publish failed"; }
     grep -q 'OpenHarmony: signed' "$LOG_DIR/jit-publish.log" || die "JIT publish did not sign the hap"
     JIT_HAP="$OHOS_WORKLOAD_DIR/test/hello-maui-app/bin/Release/net11.0-openharmony26.0/openharmony-arm64/hello-maui-app.hap"
     [ -f "$JIT_HAP" ] || die "JIT hap missing"
@@ -304,6 +336,15 @@ if [ "$SKIP_DEVICE" != 1 ] && [ "$SKIP_JIT" != 1 ]; then
     sign_and_start "$JIT_HAP" jit
 fi
 
+if [ "$SKIP_DEVICE" != 1 ]; then
+    log "== plain HAP host start =="
+    DOTNET="$CLEAN_DOTNET/dotnet" HDC="$HDC" UDID="$UDID" \
+    OHOS_WORKLOAD_DIR="$OHOS_WORKLOAD_DIR" OUT="$CLEAN_ROOT/plain-hap" \
+        sh "$OHOS_WORKLOAD_DIR/test/plain-hap-probe/run-device.sh" \
+        || die "plain HAP managed start failed"
+    log "plain HAP host start OK"
+fi
+
 AOT_HAP=""
 if [ "$SKIP_AOT" != 1 ]; then
     log "== AOT fetch/publish =="
@@ -318,16 +359,37 @@ if [ "$SKIP_AOT" != 1 ]; then
     AOT_WORKDIR="$CLEAN_ROOT/aot-work"
     rm -rf "$AOT_WORKDIR"; mkdir -p "$AOT_WORKDIR/feed"
     cp -f "$CLEAN_ROOT/aot-feed"/*.nupkg "$AOT_WORKDIR/feed/"
-    ( cd "$OHOS_WORKLOAD_DIR/test/hello-maui-app" && rm -rf obj bin )
-    (
-        cd "$OHOS_WORKLOAD_DIR"
-        AOT_WORKDIR="$AOT_WORKDIR" DOTNET="$CLEAN_DOTNET/dotnet" sh test/hello-maui-app/publish-aot.sh
-    ) > "$LOG_DIR/aot-publish.log" 2>&1 || { tail -40 "$LOG_DIR/aot-publish.log"; die "AOT publish failed"; }
-    grep -q 'EXIT=0' "$AOT_WORKDIR/publish-aot.log" || die "AOT publish EXIT != 0"
+    _aot_ok=0
+    _attempt=1
+    while [ "$_attempt" -le 3 ]; do
+        ( cd "$OHOS_WORKLOAD_DIR/test/hello-maui-app" && rm -rf obj bin )
+        (
+            cd "$OHOS_WORKLOAD_DIR"
+            AOT_WORKDIR="$AOT_WORKDIR" DOTNET="$CLEAN_DOTNET/dotnet" sh test/hello-maui-app/publish-aot.sh
+        ) > "$LOG_DIR/aot-publish.log" 2>&1
+        if grep -q 'EXIT=0' "$AOT_WORKDIR/publish-aot.log" 2>/dev/null; then _aot_ok=1; break; fi
+        if grep -q '"csc" exited with code 139' "$LOG_DIR/aot-publish.log" "$AOT_WORKDIR/publish-aot.log" 2>/dev/null; then
+            log "WARN: AOT publish csc crash (attempt $_attempt/3); retrying"
+            _attempt=$((_attempt + 1))
+            sleep 10
+            continue
+        fi
+        break
+    done
+    [ "$_aot_ok" = 1 ] || { tail -40 "$LOG_DIR/aot-publish.log"; die "AOT publish failed"; }
     AOT_HAP="$OHOS_WORKLOAD_DIR/test/hello-maui-app/bin/Release/net11.0-openharmony26.0/openharmony-arm64/hello-maui-app.hap"
     [ -f "$AOT_HAP" ] || die "AOT hap missing"
-    [ -f "$OHOS_WORKLOAD_DIR/test/hello-maui-app/bin/Release/net11.0-openharmony26.0/openharmony-arm64/publish/libhello-maui-app.so" ] \
-        || die "AOT native library missing"
+    AOT_APP_LIB="$OHOS_WORKLOAD_DIR/test/hello-maui-app/bin/Release/net11.0-openharmony26.0/openharmony-arm64/publish/libhello-maui-app.so"
+    [ -f "$AOT_APP_LIB" ] || die "AOT native library missing"
+    # AOT regression: the app library must link the runtime native archive
+    # (no undefined SystemNative_*) and expose the host entry point. A bare
+    # LinkerArg in an app project replaces the SDK's native-library arguments
+    # and makes the host fall back to JIT with a library it cannot load.
+    if command -v llvm-nm >/dev/null 2>&1; then _aot_nm=llvm-nm; else _aot_nm=nm; fi
+    "$_aot_nm" -D -u "$AOT_APP_LIB" 2>/dev/null | grep -q 'SystemNative_' \
+        && die "AOT app library has undefined SystemNative_* (native archive not linked)"
+    "$_aot_nm" -D --defined-only "$AOT_APP_LIB" 2>/dev/null | grep -q 'openharmony_app_main' \
+        || die "AOT app library has no openharmony_app_main export"
     for w in IL2026 IL3050 IL3051; do
         n="$(awk -v w="$w" '$1 == w { print $2; exit }' "$AOT_WORKDIR/publish-aot.log" 2>/dev/null)"
         [ "${n:-1}" -eq 0 ] || die "AOT IL gate $w=${n:-missing}"

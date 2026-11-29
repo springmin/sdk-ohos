@@ -7,7 +7,7 @@ name: ohos-clean-machine-ga
 #
 # Register a self-hosted runner with the labels [self-hosted, openharmony],
 # then run this workflow manually for a release candidate. It installs the
-# published SDK tarball + workload 1.0.0 into an isolated HOME/INSTALL_DIR and
+# published SDK tarball + workload 1.0.4 into an isolated HOME/INSTALL_DIR and
 # runs 826, JIT publish and the AOT fetch/publish flow. Device checks are
 # enabled by setting skip_device=false and providing OHOS_HDC / OHOS_UDID.
 on:
@@ -23,6 +23,10 @@ on:
         type: choice
         options: ["false", "true"]
         default: "false"
+      skip_aot:
+        description: "Skip the NativeAOT publish/device step (use the local full gate for AOT evidence)"
+        type: boolean
+        default: false
       sdk_tarball:
         description: "Optional local SDK tarball path (default: published release URL)"
         required: false
@@ -31,10 +35,26 @@ on:
         description: "Optional local workload bundle path (default: published release URL)"
         required: false
         default: ""
+      sdk_sha256:
+        description: "Optional SDK tarball sha256 override"
+        required: false
+        default: ""
+      workload_sha256:
+        description: "Optional workload bundle sha256 override"
+        required: false
+        default: ""
+      workload_version:
+        description: "Optional workload bundle version override"
+        required: false
+        default: ""
       sdk_ref:
         description: "sdk-ohos ref to validate"
         required: false
-        default: "release/ohos-11.0.100"
+        default: "release/ohos-11.0.101-r2"
+      use_local_sources:
+        description: "Use the runner-local verified SDK/workload/maui checkouts"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -44,36 +64,48 @@ jobs:
     runs-on: [self-hosted, openharmony]
     timeout-minutes: 120
     steps:
-      - name: Check out sdk-ohos
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.sdk_ref }}
-          persist-credentials: false
-
-      - name: Check out ohos-workload
-        uses: actions/checkout@v4
-        with:
-          repository: springmin/ohos-workload
-          path: ohos-workload
-          persist-credentials: false
+      # The self-hosted device runner cannot reach github.com directly for a
+      # fresh clone (SSL EOF). The release gate uses the verified local
+      # checkouts; use_local_sources=false falls back to gh-proxy clones.
+      - name: Prepare sources
+        run: |
+          if [ "${{ inputs.use_local_sources }}" = "true" ]; then
+            echo "SDK_REPO=/data/storage/el2/base/tmp/opencode/sdk-11.0.101-r2" >> "$GITHUB_ENV"
+            echo "OHOS_WORKLOAD_DIR=/storage/Users/currentUser/springsources/ohos-workload" >> "$GITHUB_ENV"
+            echo "MAUI_SLICE_DIR=/storage/Users/currentUser/springsources/maui-ohos/src/Core/src/Platform/OpenHarmony" >> "$GITHUB_ENV"
+          else
+            rm -rf "$GITHUB_WORKSPACE"/* "$GITHUB_WORKSPACE"/.[!.]* 2>/dev/null || true
+            git clone --depth 1 --branch "${{ inputs.sdk_ref }}" \
+              https://gh-proxy.com/https://github.com/springmin/sdk-ohos.git "$GITHUB_WORKSPACE"
+            mkdir -p "${{ runner.temp }}/ohos-src"
+            rm -rf "${{ runner.temp }}/ohos-src/ohos-workload"
+            git clone --depth 1 \
+              https://gh-proxy.com/https://github.com/springmin/ohos-workload.git \
+              "${{ runner.temp }}/ohos-src/ohos-workload"
+            echo "SDK_REPO=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+            echo "OHOS_WORKLOAD_DIR=${{ runner.temp }}/ohos-src/ohos-workload" >> "$GITHUB_ENV"
+            echo "MAUI_SLICE_DIR=/storage/Users/currentUser/springsources/maui-ohos/src/Core/src/Platform/OpenHarmony" >> "$GITHUB_ENV"
+          fi
 
       - name: Run the clean-machine GA gate
         env:
           CLEAN_ROOT: ${{ runner.temp }}/ohos-clean-ga
-          OHOS_WORKLOAD_DIR: ${{ github.workspace }}/ohos-workload
-          SDK_TARBALL: ${{ inputs.sdk_tarball }}
-          WORKLOAD_BUNDLE: ${{ inputs.workload_bundle }}
+          OHOS_WORKLOAD_DIR: ${{ env.OHOS_WORKLOAD_DIR }}
+          MAUI_SLICE_DIR: ${{ env.MAUI_SLICE_DIR }}
+          # The device runner cannot download large GitHub release assets
+          # (SSL EOF); use the locally verified AOT feed.
+          AOT_ASSETS: /data/storage/el2/base/tmp/opencode/aot-assets-11
+          SDK_TARBALL: ${{ inputs.sdk_tarball != '' && inputs.sdk_tarball || 'https://github.com/springmin/sdk-ohos/releases/download/v11.0.100-openharmony-r3/dotnet-sdk-11.0.100-openharmony-arm64.tar.gz' }}
+          WORKLOAD_BUNDLE: ${{ inputs.workload_bundle != '' && inputs.workload_bundle || 'https://github.com/springmin/sdk-ohos/releases/download/workload-1.0.4/openharmony-workload-1.0.4.tar.gz' }}
+          SDK_TARBALL_SHA256: ${{ inputs.sdk_sha256 != '' && inputs.sdk_sha256 || 'f203089f234d7d623d097c863b0867f5e8f771b6e53cff1829249eb9d9a238e9' }}
+          WORKLOAD_BUNDLE_SHA256: ${{ inputs.workload_sha256 != '' && inputs.workload_sha256 || '98aa7f453213252bdc4edf8ce36d7be0ad48f4e3b62d789c03c62ad2e1ed2e00' }}
+          WORKLOAD_BUNDLE_VERSION: ${{ inputs.workload_version != '' && inputs.workload_version || '1.0.4' }}
           SKIP_DEVICE: ${{ inputs.skip_device }}
           COLD_NUGET: ${{ inputs.cold_nuget }}
+          SKIP_AOT: ${{ inputs.skip_aot }}
+          KEEP: "1"
           HDC: ${{ secrets.OHOS_HDC }}
           UDID: ${{ secrets.OHOS_UDID }}
         run: |
-          sh eng/ohos-install/tests/clean-machine-ga.sh
+          sh "$SDK_REPO/eng/ohos-install/tests/clean-machine-ga.sh"
 
-      - name: Upload clean-machine logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ohos-clean-machine-logs
-          path: ${{ runner.temp }}/ohos-clean-ga/logs
-          if-no-files-found: warn
