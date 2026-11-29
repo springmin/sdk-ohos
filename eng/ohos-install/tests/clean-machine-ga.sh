@@ -194,6 +194,39 @@ grep -q 'unset OPENSSL_CONF OPENSSL_MODULES OPENSSL_ENGINES' \
     || die "sign-hap.sh is missing the OpenSSL isolation"
 log "clean workload/pack verification OK"
 
+# The installed SDK's shared-framework crypto shim must be the static OpenSSL
+# 3.6.5 build with no global lock. This catches a published SDK that was
+# repacked from a stale runtime pack even when the full build's own assertion
+# passed on a different intermediate artifact.
+verify_installed_sdk_shim() {
+    shim="$(find "$CLEAN_DOTNET/shared/Microsoft.NETCore.App" -type f \
+        -name 'libSystem.Security.Cryptography.Native.OpenSsl.so' 2>/dev/null | head -1 || true)"
+    [ -n "$shim" ] || die "installed SDK has no crypto shim under $CLEAN_DOTNET/shared/Microsoft.NETCore.App"
+    size="$(stat -c%s "$shim" 2>/dev/null || echo 0)"
+    [ "${size:-0}" -gt 1000000 ] \
+        || die "installed SDK crypto shim is only $size B (expected the static OpenSSL build)"
+    _tmp="$(mktemp -d "${TMPDIR:-/tmp}/sdk-shim.XXXXXX")"
+    strings "$shim" > "$_tmp/strings" 2>/dev/null || true
+    if ! grep -q 'OpenSSL 3.6.5' "$_tmp/strings"; then
+        rm -rf "$_tmp"
+        die "installed SDK crypto shim does not carry OpenSSL 3.6.5"
+    fi
+    if readelf -d "$shim" 2>/dev/null | grep -E 'NEEDED.*(libssl|libcrypto)'; then
+        rm -rf "$_tmp"
+        die "installed SDK crypto shim links OpenSSL dynamically"
+    fi
+    if command -v nm >/dev/null 2>&1; then
+        nm -D --defined-only "$shim" > "$_tmp/symbols" 2>/dev/null || true
+        if grep -q 'CryptoNative_Lock' "$_tmp/symbols"; then
+            rm -rf "$_tmp"
+            die "installed SDK crypto shim exports CryptoNative_Lock"
+        fi
+    fi
+    rm -rf "$_tmp"
+    log "SDK crypto shim OK ($(basename "$shim"), $size B, OpenSSL 3.6.5, no global lock)"
+}
+verify_installed_sdk_shim
+
 if [ "$SKIP_826" != 1 ] || [ "$SKIP_JIT" != 1 ] || [ "$SKIP_AOT" != 1 ]; then
     [ -d "$OHOS_WORKLOAD_DIR/test/hello-maui-app" ] || die "OHOS_WORKLOAD_DIR is not an ohos-workload checkout: $OHOS_WORKLOAD_DIR"
 fi
