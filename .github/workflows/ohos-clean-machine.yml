@@ -103,6 +103,7 @@ jobs:
           SKIP_DEVICE: ${{ inputs.skip_device }}
           COLD_NUGET: ${{ inputs.cold_nuget }}
           SKIP_AOT: ${{ inputs.skip_aot }}
+          KEEP: "1"
           HDC: ${{ secrets.OHOS_HDC }}
           UDID: ${{ secrets.OHOS_UDID }}
         run: |
