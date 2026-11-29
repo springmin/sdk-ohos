@@ -27,9 +27,11 @@ headless shell fails closed.
   (826, JIT `pid=41784`, plain-HAP `pid=51348`, AOT `pid=58848`). The workflow
   conclusion was failure only because the runner's `upload-artifact` v4 input
   parser rejected `include-hidden-files`; that step was removed. Later reruns
-  were blocked by the shared runner's GitHub egress and a parallel HAP build,
-  not by the gate. The CI job uses the runner-local SDK/workload/AOT assets
-  (all SHA-anchored); direct GitHub downloads fail with SSL EOF on this host.
+  (local-source mode) still failed in the runner's JIT publish with the
+  intermittent `csc` exit 139/hang; the local `gate-r3j` remains the full
+  release evidence. The CI job uses the runner-local SDK/workload/AOT assets
+  and local checkouts (all SHA-anchored); direct GitHub downloads fail with
+  SSL EOF on this host.
 
 ## Fork-only dynamic OpenSSL spike
 
