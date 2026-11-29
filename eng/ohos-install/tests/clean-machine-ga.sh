@@ -359,6 +359,9 @@ if [ "$SKIP_AOT" != 1 ]; then
     AOT_WORKDIR="$CLEAN_ROOT/aot-work"
     rm -rf "$AOT_WORKDIR"; mkdir -p "$AOT_WORKDIR/feed"
     cp -f "$CLEAN_ROOT/aot-feed"/*.nupkg "$AOT_WORKDIR/feed/"
+    # Idle ArkTS/hvigor daemons from the 826/JIT builds match the AOT
+    # memory guard's "heavy build" pattern; stop them before publishing.
+    ps -eo pid,args 2>/dev/null | awk '/[h]vigor\/src\/base\/daemon/ {print $1}' | xargs -r kill 2>/dev/null || true
     _aot_ok=0
     _attempt=1
     while [ "$_attempt" -le 3 ]; do

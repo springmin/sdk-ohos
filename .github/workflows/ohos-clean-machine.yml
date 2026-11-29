@@ -103,10 +103,3 @@ jobs:
         run: |
           sh eng/ohos-install/tests/clean-machine-ga.sh
 
-      - name: Upload clean-machine logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ohos-clean-machine-logs
-          path: ${{ runner.temp }}/ohos-clean-ga/logs
-          if-no-files-found: warn
