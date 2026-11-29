@@ -186,12 +186,17 @@ grep -qE 'Version:[[:space:]]*11\.0\.100' "$LOG_DIR/dotnet-info.log" || die "une
 grep -qE "openharmony[[:space:]]+${WORKLOAD_BUNDLE_VERSION}/11\.0\.100([^0-9]|$)" "$LOG_DIR/workload-list.log" \
     || die "workload ${WORKLOAD_BUNDLE_VERSION}/11.0.100 not installed"
 
-UI_SHELL="$CLEAN_DOTNET/packs/Microsoft.OpenHarmony.Sdk/1.0.0/templates/ets/modules.ui.abc"
-HEADLESS_SHELL="$CLEAN_DOTNET/packs/Microsoft.OpenHarmony.Sdk/1.0.0/templates/ets/modules.abc"
+# Resolve the installed Sdk pack version instead of pinning 1.0.0: the workload
+# bundle bumps the pack independently of the SDK band (1.0.2 carries the plain-HAP
+# default UI shell fix).
+SDK_PACK_DIR="$(find "$CLEAN_DOTNET/packs/Microsoft.OpenHarmony.Sdk" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -1 || true)"
+[ -n "$SDK_PACK_DIR" ] || die "installed SDK has no Microsoft.OpenHarmony.Sdk pack"
+UI_SHELL="$SDK_PACK_DIR/templates/ets/modules.ui.abc"
+HEADLESS_SHELL="$SDK_PACK_DIR/templates/ets/modules.abc"
 [ "$(sha256sum "$UI_SHELL" | awk '{print $1}')" = "9aa02cf80d74f53662330e25bead00c0e4b1b059c824d24fabfab17ff43089b3" ] || die "UI shell hash mismatch"
 [ "$(sha256sum "$HEADLESS_SHELL" | awk '{print $1}')" = "e2c931e78944f00af7a0e5fddf97439a698ddd4b47c747463612fb4fa229d321" ] || die "headless shell hash mismatch"
 grep -q 'unset OPENSSL_CONF OPENSSL_MODULES OPENSSL_ENGINES' \
-    "$CLEAN_DOTNET/packs/Microsoft.OpenHarmony.Sdk/1.0.0/templates/scripts/sign-hap.sh" \
+    "$SDK_PACK_DIR/templates/scripts/sign-hap.sh" \
     || die "sign-hap.sh is missing the OpenSSL isolation"
 log "clean workload/pack verification OK"
 
@@ -299,6 +304,15 @@ sign_and_start() { # <hap> <label>
 
 if [ "$SKIP_DEVICE" != 1 ] && [ "$SKIP_JIT" != 1 ]; then
     sign_and_start "$JIT_HAP" jit
+fi
+
+if [ "$SKIP_DEVICE" != 1 ]; then
+    log "== plain HAP host start =="
+    DOTNET="$CLEAN_DOTNET/dotnet" HDC="$HDC" UDID="$UDID" \
+    OHOS_WORKLOAD_DIR="$OHOS_WORKLOAD_DIR" OUT="$CLEAN_ROOT/plain-hap" \
+        sh "$OHOS_WORKLOAD_DIR/test/plain-hap-probe/run-device.sh" \
+        || die "plain HAP managed start failed"
+    log "plain HAP host start OK"
 fi
 
 AOT_HAP=""

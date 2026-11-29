@@ -7,7 +7,7 @@ name: ohos-clean-machine-ga
 #
 # Register a self-hosted runner with the labels [self-hosted, openharmony],
 # then run this workflow manually for a release candidate. It installs the
-# published SDK tarball + workload 1.0.0 into an isolated HOME/INSTALL_DIR and
+# published SDK tarball + workload 1.0.4 into an isolated HOME/INSTALL_DIR and
 # runs 826, JIT publish and the AOT fetch/publish flow. Device checks are
 # enabled by setting skip_device=false and providing OHOS_HDC / OHOS_UDID.
 on:
@@ -74,10 +74,10 @@ jobs:
           CLEAN_ROOT: ${{ runner.temp }}/ohos-clean-ga
           OHOS_WORKLOAD_DIR: ${{ github.workspace }}/ohos-workload
           SDK_TARBALL: ${{ inputs.sdk_tarball != '' && inputs.sdk_tarball || 'https://github.com/springmin/sdk-ohos/releases/download/v11.0.100-openharmony-r3/dotnet-sdk-11.0.100-openharmony-arm64.tar.gz' }}
-          WORKLOAD_BUNDLE: ${{ inputs.workload_bundle != '' && inputs.workload_bundle || 'https://github.com/springmin/sdk-ohos/releases/download/workload-1.0.3/openharmony-workload-1.0.3.tar.gz' }}
+          WORKLOAD_BUNDLE: ${{ inputs.workload_bundle != '' && inputs.workload_bundle || 'https://github.com/springmin/sdk-ohos/releases/download/workload-1.0.4/openharmony-workload-1.0.4.tar.gz' }}
           SDK_TARBALL_SHA256: ${{ inputs.sdk_sha256 != '' && inputs.sdk_sha256 || 'f203089f234d7d623d097c863b0867f5e8f771b6e53cff1829249eb9d9a238e9' }}
-          WORKLOAD_BUNDLE_SHA256: ${{ inputs.workload_sha256 != '' && inputs.workload_sha256 || 'cdc3a7f500d950a4b0ce7a4aed3f65d699f283c070ecbba35c0abd422345b4a3' }}
-          WORKLOAD_BUNDLE_VERSION: ${{ inputs.workload_version != '' && inputs.workload_version || '1.0.3' }}
+          WORKLOAD_BUNDLE_SHA256: ${{ inputs.workload_sha256 != '' && inputs.workload_sha256 || 'fe266fb188b912b1711b97098880791c9c98a1758b27d9f25c15d1ba64e1197d' }}
+          WORKLOAD_BUNDLE_VERSION: ${{ inputs.workload_version != '' && inputs.workload_version || '1.0.4' }}
           SKIP_DEVICE: ${{ inputs.skip_device }}
           COLD_NUGET: ${{ inputs.cold_nuget }}
           HDC: ${{ secrets.OHOS_HDC }}
