@@ -76,7 +76,7 @@ jobs:
           SDK_TARBALL: ${{ inputs.sdk_tarball != '' && inputs.sdk_tarball || 'https://github.com/springmin/sdk-ohos/releases/download/v11.0.100-openharmony-r3/dotnet-sdk-11.0.100-openharmony-arm64.tar.gz' }}
           WORKLOAD_BUNDLE: ${{ inputs.workload_bundle != '' && inputs.workload_bundle || 'https://github.com/springmin/sdk-ohos/releases/download/workload-1.0.4/openharmony-workload-1.0.4.tar.gz' }}
           SDK_TARBALL_SHA256: ${{ inputs.sdk_sha256 != '' && inputs.sdk_sha256 || 'f203089f234d7d623d097c863b0867f5e8f771b6e53cff1829249eb9d9a238e9' }}
-          WORKLOAD_BUNDLE_SHA256: ${{ inputs.workload_sha256 != '' && inputs.workload_sha256 || 'fe266fb188b912b1711b97098880791c9c98a1758b27d9f25c15d1ba64e1197d' }}
+          WORKLOAD_BUNDLE_SHA256: ${{ inputs.workload_sha256 != '' && inputs.workload_sha256 || '98aa7f453213252bdc4edf8ce36d7be0ad48f4e3b62d789c03c62ad2e1ed2e00' }}
           WORKLOAD_BUNDLE_VERSION: ${{ inputs.workload_version != '' && inputs.workload_version || '1.0.4' }}
           SKIP_DEVICE: ${{ inputs.skip_device }}
           COLD_NUGET: ${{ inputs.cold_nuget }}
