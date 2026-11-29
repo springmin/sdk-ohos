@@ -23,6 +23,10 @@ on:
         type: choice
         options: ["false", "true"]
         default: "false"
+      skip_aot:
+        description: "Skip the NativeAOT publish/device step (use the local full gate for AOT evidence)"
+        type: boolean
+        default: false
       sdk_tarball:
         description: "Optional local SDK tarball path (default: published release URL)"
         required: false
@@ -98,6 +102,7 @@ jobs:
           WORKLOAD_BUNDLE_VERSION: ${{ inputs.workload_version != '' && inputs.workload_version || '1.0.4' }}
           SKIP_DEVICE: ${{ inputs.skip_device }}
           COLD_NUGET: ${{ inputs.cold_nuget }}
+          SKIP_AOT: ${{ inputs.skip_aot }}
           HDC: ${{ secrets.OHOS_HDC }}
           UDID: ${{ secrets.OHOS_UDID }}
         run: |
