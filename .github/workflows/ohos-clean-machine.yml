@@ -46,7 +46,7 @@ on:
       sdk_ref:
         description: "sdk-ohos ref to validate"
         required: false
-        default: "release/ohos-11.0.100-r2"
+        default: "release/ohos-11.0.100-r3"
 
 permissions:
   contents: read
@@ -73,11 +73,11 @@ jobs:
         env:
           CLEAN_ROOT: ${{ runner.temp }}/ohos-clean-ga
           OHOS_WORKLOAD_DIR: ${{ github.workspace }}/ohos-workload
-          SDK_TARBALL: ${{ inputs.sdk_tarball != '' && inputs.sdk_tarball || 'https://github.com/springmin/sdk-ohos/releases/download/v11.0.100-openharmony-r2/dotnet-sdk-11.0.100-openharmony-arm64.tar.gz' }}
-          WORKLOAD_BUNDLE: ${{ inputs.workload_bundle != '' && inputs.workload_bundle || 'https://github.com/springmin/sdk-ohos/releases/download/workload-1.0.2/openharmony-workload-1.0.2.tar.gz' }}
-          SDK_TARBALL_SHA256: ${{ inputs.sdk_sha256 != '' && inputs.sdk_sha256 || 'e395a47c79b1a3598e565eeb08ad072fbde779158ea43946b3e2290e1db945aa' }}
-          WORKLOAD_BUNDLE_SHA256: ${{ inputs.workload_sha256 != '' && inputs.workload_sha256 || '7435ce70c0b9981f47f596dc6e829478a0efd3b60b8fefcf3791feb1e8b13db8' }}
-          WORKLOAD_BUNDLE_VERSION: ${{ inputs.workload_version != '' && inputs.workload_version || '1.0.2' }}
+          SDK_TARBALL: ${{ inputs.sdk_tarball != '' && inputs.sdk_tarball || 'https://github.com/springmin/sdk-ohos/releases/download/v11.0.100-openharmony-r3/dotnet-sdk-11.0.100-openharmony-arm64.tar.gz' }}
+          WORKLOAD_BUNDLE: ${{ inputs.workload_bundle != '' && inputs.workload_bundle || 'https://github.com/springmin/sdk-ohos/releases/download/workload-1.0.3/openharmony-workload-1.0.3.tar.gz' }}
+          SDK_TARBALL_SHA256: ${{ inputs.sdk_sha256 != '' && inputs.sdk_sha256 || 'f203089f234d7d623d097c863b0867f5e8f771b6e53cff1829249eb9d9a238e9' }}
+          WORKLOAD_BUNDLE_SHA256: ${{ inputs.workload_sha256 != '' && inputs.workload_sha256 || 'cdc3a7f500d950a4b0ce7a4aed3f65d699f283c070ecbba35c0abd422345b4a3' }}
+          WORKLOAD_BUNDLE_VERSION: ${{ inputs.workload_version != '' && inputs.workload_version || '1.0.3' }}
           SKIP_DEVICE: ${{ inputs.skip_device }}
           COLD_NUGET: ${{ inputs.cold_nuget }}
           HDC: ${{ secrets.OHOS_HDC }}
