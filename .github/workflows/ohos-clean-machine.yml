@@ -94,7 +94,7 @@ jobs:
           MAUI_SLICE_DIR: ${{ env.MAUI_SLICE_DIR }}
           # The device runner cannot download large GitHub release assets
           # (SSL EOF); use the locally verified AOT feed.
-          AOT_ASSETS: /data/storage/el2/base/tmp/opencode/aot-assets-11
+          AOT_ASSETS: /data/storage/el2/base/tmp/opencode/aot-assets-11.0.1
           SDK_TARBALL: ${{ inputs.sdk_tarball != '' && inputs.sdk_tarball || 'https://github.com/springmin/sdk-ohos/releases/download/v11.0.100-openharmony-r3/dotnet-sdk-11.0.100-openharmony-arm64.tar.gz' }}
           WORKLOAD_BUNDLE: ${{ inputs.workload_bundle != '' && inputs.workload_bundle || 'https://github.com/springmin/sdk-ohos/releases/download/workload-1.0.4/openharmony-workload-1.0.4.tar.gz' }}
           SDK_TARBALL_SHA256: ${{ inputs.sdk_sha256 != '' && inputs.sdk_sha256 || 'f203089f234d7d623d097c863b0867f5e8f771b6e53cff1829249eb9d9a238e9' }}

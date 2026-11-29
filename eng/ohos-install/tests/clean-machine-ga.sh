@@ -366,9 +366,16 @@ if [ "$SKIP_AOT" != 1 ]; then
         ( cd "$OHOS_WORKLOAD_DIR/test/hello-maui-app" && rm -rf obj bin )
         (
             cd "$OHOS_WORKLOAD_DIR"
-            AOT_WORKDIR="$AOT_WORKDIR" DOTNET="$CLEAN_DOTNET/dotnet" sh test/hello-maui-app/publish-aot.sh
+            AOT_WORKDIR="$AOT_WORKDIR" DOTNET="$CLEAN_DOTNET/dotnet" timeout 1200 sh test/hello-maui-app/publish-aot.sh
         ) > "$LOG_DIR/aot-publish.log" 2>&1
+        _aot_rc=$?
         if grep -q 'EXIT=0' "$AOT_WORKDIR/publish-aot.log" 2>/dev/null; then _aot_ok=1; break; fi
+        if [ "$_aot_rc" -eq 124 ]; then
+            log "WARN: AOT publish timed out (attempt $_attempt/3); retrying"
+            _attempt=$((_attempt + 1))
+            sleep 10
+            continue
+        fi
         if grep -q '"csc" exited with code 139' "$LOG_DIR/aot-publish.log" "$AOT_WORKDIR/publish-aot.log" 2>/dev/null; then
             log "WARN: AOT publish csc crash (attempt $_attempt/3); retrying"
             _attempt=$((_attempt + 1))
