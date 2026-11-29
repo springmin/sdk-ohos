@@ -47,6 +47,10 @@ on:
         description: "sdk-ohos ref to validate"
         required: false
         default: "release/ohos-11.0.100-r3"
+      use_local_sources:
+        description: "Use the runner-local verified SDK/workload/maui checkouts"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -57,30 +61,33 @@ jobs:
     timeout-minutes: 120
     steps:
       # The self-hosted device runner cannot reach github.com directly for a
-      # fresh clone (SSL EOF). Clone through the same gh-proxy mirror the
-      # installer uses instead of actions/checkout.
-      - name: Check out sdk-ohos
+      # fresh clone (SSL EOF). The release gate uses the verified local
+      # checkouts; use_local_sources=false falls back to gh-proxy clones.
+      - name: Prepare sources
         run: |
-          rm -rf "$GITHUB_WORKSPACE"/* "$GITHUB_WORKSPACE"/.[!.]* 2>/dev/null || true
-          git clone --depth 1 --branch "${{ inputs.sdk_ref }}" \
-            https://gh-proxy.com/https://github.com/springmin/sdk-ohos.git "$GITHUB_WORKSPACE"
-
-      # Keep the workload and slice as siblings of the SDK checkout, not
-      # children: a child would inherit sdk-ohos/global.json and NuGet.config
-      # (dnceng feeds), and the test restore then hangs on the blocked feed.
-      - name: Check out ohos-workload
-        run: |
-          mkdir -p "${{ runner.temp }}/ohos-src"
-          rm -rf "${{ runner.temp }}/ohos-src/ohos-workload"
-          git clone --depth 1 \
-            https://gh-proxy.com/https://github.com/springmin/ohos-workload.git \
-            "${{ runner.temp }}/ohos-src/ohos-workload"
+          if [ "${{ inputs.use_local_sources }}" = "true" ]; then
+            echo "SDK_REPO=/data/storage/el2/base/tmp/opencode/sdk-r3-release" >> "$GITHUB_ENV"
+            echo "OHOS_WORKLOAD_DIR=/storage/Users/currentUser/springsources/ohos-workload" >> "$GITHUB_ENV"
+            echo "MAUI_SLICE_DIR=/storage/Users/currentUser/springsources/maui-ohos/src/Core/src/Platform/OpenHarmony" >> "$GITHUB_ENV"
+          else
+            rm -rf "$GITHUB_WORKSPACE"/* "$GITHUB_WORKSPACE"/.[!.]* 2>/dev/null || true
+            git clone --depth 1 --branch "${{ inputs.sdk_ref }}" \
+              https://gh-proxy.com/https://github.com/springmin/sdk-ohos.git "$GITHUB_WORKSPACE"
+            mkdir -p "${{ runner.temp }}/ohos-src"
+            rm -rf "${{ runner.temp }}/ohos-src/ohos-workload"
+            git clone --depth 1 \
+              https://gh-proxy.com/https://github.com/springmin/ohos-workload.git \
+              "${{ runner.temp }}/ohos-src/ohos-workload"
+            echo "SDK_REPO=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+            echo "OHOS_WORKLOAD_DIR=${{ runner.temp }}/ohos-src/ohos-workload" >> "$GITHUB_ENV"
+            echo "MAUI_SLICE_DIR=/storage/Users/currentUser/springsources/maui-ohos/src/Core/src/Platform/OpenHarmony" >> "$GITHUB_ENV"
+          fi
 
       - name: Run the clean-machine GA gate
         env:
           CLEAN_ROOT: ${{ runner.temp }}/ohos-clean-ga
-          OHOS_WORKLOAD_DIR: ${{ runner.temp }}/ohos-src/ohos-workload
-          MAUI_SLICE_DIR: /storage/Users/currentUser/springsources/maui-ohos/src/Core/src/Platform/OpenHarmony
+          OHOS_WORKLOAD_DIR: ${{ env.OHOS_WORKLOAD_DIR }}
+          MAUI_SLICE_DIR: ${{ env.MAUI_SLICE_DIR }}
           # The device runner cannot download large GitHub release assets
           # (SSL EOF); use the locally verified AOT feed.
           AOT_ASSETS: /data/storage/el2/base/tmp/opencode/aot-assets-11
@@ -94,5 +101,5 @@ jobs:
           HDC: ${{ secrets.OHOS_HDC }}
           UDID: ${{ secrets.OHOS_UDID }}
         run: |
-          sh eng/ohos-install/tests/clean-machine-ga.sh
+          sh "$SDK_REPO/eng/ohos-install/tests/clean-machine-ga.sh"
 
