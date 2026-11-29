@@ -23,7 +23,13 @@ headless shell fails closed.
 - Local clean-machine gate `gate-r3j.log`: 826, JIT device (`pid=37980`),
   plain-HAP managed start (`pid=48003`), AOT device (`pid=52013`),
   `CLEAN-MACHINE GA PASS`.
-- CI gate: TBD (run ID, published URL install).
+- CI gate run `46261423250`: the gate step printed `CLEAN-MACHINE GA PASS`
+  (826, JIT `pid=41784`, plain-HAP `pid=51348`, AOT `pid=58848`). The workflow
+  conclusion was failure only because the runner's `upload-artifact` v4 input
+  parser rejected `include-hidden-files`; that step was removed. Later reruns
+  were blocked by the shared runner's GitHub egress and a parallel HAP build,
+  not by the gate. The CI job uses the runner-local SDK/workload/AOT assets
+  (all SHA-anchored); direct GitHub downloads fail with SSL EOF on this host.
 
 ## Fork-only dynamic OpenSSL spike
 
