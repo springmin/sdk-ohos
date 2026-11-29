@@ -15,6 +15,9 @@ TESTS_DIR="$(cd "$(dirname "$0")" && pwd)"
 OHOS_DIR="$(cd "$TESTS_DIR/.." && pwd)"
 REPO_DIR="$(cd "$OHOS_DIR/../.." && pwd)"
 
+# shellcheck source=../versions.env
+. "$OHOS_DIR/versions.env"
+
 PASS=0
 FAIL=0
 pass() { PASS=$((PASS + 1)); printf '  PASS  %s\n' "$1"; }
@@ -135,7 +138,7 @@ mkdir -p "$TMP/home3"
 : > "$TMP/home3/.profile"
 : > "$TMP/home3/.bashrc"
 if out="$(HOME="$TMP/home3" INSTALL_DIR="$TMP/inst3" SIGN_MODE=none         DOTNET_INSTALL_SH="$TMP/fake-dotnet-install.sh"         FAKE_URL_FILE="$TMP/default-url.txt"         sh "$OHOS_DIR/install-dotnet-from-pins.sh" sdk 2>&1)"; then
-    if grep -q 'v11.0.100-openharmony-r2' "$TMP/default-url.txt" 2>/dev/null; then
+    if grep -q "$SDK_RELEASE_TAG" "$TMP/default-url.txt" 2>/dev/null; then
         pass "default SDK URL honours SDK_RELEASE_TAG"
     else
         fail "default SDK URL ignored SDK_RELEASE_TAG: $(cat "$TMP/default-url.txt" 2>/dev/null)"
