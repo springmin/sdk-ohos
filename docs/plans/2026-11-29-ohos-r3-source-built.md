@@ -10,7 +10,7 @@ source-built static OpenSSL 3.6.5 shim.
 | SDK `dotnet-sdk-11.0.100-openharmony-arm64.tar.gz` | `v11.0.100-openharmony-r3` | 191,827,782 B / `f203089f234d7d62…` |
 | Runtime `dotnet-runtime-11.0.0-openharmony-arm64.tar.gz` | `v11.0.100-openharmony-r3` | 34 MB / `c632a82d4541622f…` |
 | Workload `openharmony-workload-1.0.4.tar.gz` | `workload-1.0.4` | 52,968,410 B / `98aa7f453213252b…` |
-| Kit `kit-manifest.json` | `kit-11.0.100-maui-11.0.10-r3` | `ff4e15d23cc6e248…` |
+| Kit `kit-manifest.json` | `kit-11.0.100-maui-11.0.10-r3` | `8ba01052e3632259…` |
 
 The SDK shared-framework shim is the source-built static OpenSSL 3.6.5 build:
 5,285,880 B before the install signing pass, 5,289,976 B after the gate's
