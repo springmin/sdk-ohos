@@ -51,11 +51,11 @@ on:
       sdk_ref:
         description: "sdk-ohos ref to validate (remote mode; unused for local sources)"
         required: false
-        default: ""
+        default: "feature/openharmony"
       sdk_source:
         description: "Local sdk-ohos checkout on the runner"
         required: false
-        default: "/data/storage/el2/base/tmp/opencode/sdk-clean-gate"
+        default: "/data/storage/el2/base/tmp/opencode/sdk-feature-openharmony"
       workload_source:
         description: "Local ohos-workload checkout on the runner"
         required: false
@@ -124,7 +124,7 @@ jobs:
     steps:
       - name: Check out sdk-ohos
         env:
-          SDK_SOURCE: ${{ github.event_name == 'schedule' && '/data/storage/el2/base/tmp/opencode/sdk-clean-gate' || inputs.sdk_source }}
+          SDK_SOURCE: ${{ github.event_name == 'schedule' && '/data/storage/el2/base/tmp/opencode/sdk-feature-openharmony' || inputs.sdk_source }}
         run: |
           set -euxo pipefail
           rm -rf "$GITHUB_WORKSPACE"/* "$GITHUB_WORKSPACE"/.[!.]* 2>/dev/null || true
