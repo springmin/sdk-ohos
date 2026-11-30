@@ -146,6 +146,16 @@ jobs:
       - name: Prepare clean root
         run: rm -rf "${{ runner.workspace }}/ohos-clean-ga"
 
+      - name: Download fixed crypto shim
+        run: |
+          set -euxo pipefail
+          shim="${{ runner.temp }}/crypto-shim.so"
+          curl -fL --retry 5 --connect-timeout 20 --max-time 300 \
+            -o "$shim" \
+            "https://ghfast.top/https://github.com/springmin/runtime-ohos/releases/download/ci-prebuilts/crypto-shim.so"
+          ls -l "$shim"
+          echo "RUNTIME_SHIM=$shim" >> "$GITHUB_ENV"
+
       - name: Download CI prebuilts
         if: inputs.prebuilt_run != ''
         env:
@@ -195,6 +205,7 @@ jobs:
           COLD_NUGET: ${{ github.event_name == 'schedule' && 'false' || inputs.cold_nuget }}
           AOT_ASSETS: ${{ inputs.aot_assets }}
           RUNTIME_LIBCORECLR: ${{ inputs.runtime_libcoreclr }}
+          RUNTIME_SHIM: ${{ runner.temp }}/crypto-shim.so
           PREBUILT_826: ${{ github.event_name == 'schedule' && 'true' || inputs.prebuilt_826 }}
           PREBUILT_826_DIR: ${{ inputs.prebuilt_run != '' && format('{0}/ohos-clean-ga/prebuilt-826', runner.workspace) || '' }}
           PREBUILT_JIT_DIR: ${{ inputs.prebuilt_run != '' && format('{0}/ohos-clean-ga/prebuilt-jit', runner.workspace) || '' }}

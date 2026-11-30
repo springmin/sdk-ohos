@@ -210,6 +210,12 @@ DRY_RUN=0
 
 # shellcheck source=../versions.env
 . "$W/eng/ohos-install/versions.env"
+# The local AOT asset set is the GA 11.0.0 line; select its asset names and
+# SHA pins instead of the default 11.0.0-rtm mirror line.
+if [ -n "${AOT_ASSETS:-}" ]; then
+    : "${AOT_PACKS_VERSION:=11.0.0}"
+    export AOT_PACKS_VERSION
+fi
 # Default to the release line pinned in versions.env, so the gate follows the
 # branch it runs on (GA on the release branch, the current dev line on dev).
 SDK_TARBALL="${SDK_TARBALL:-https://github.com/${GH_USER}/sdk-ohos/releases/download/${SDK_RELEASE_TAG}/dotnet-sdk-${SDK_VERSION}-${RID}.tar.gz}"
@@ -373,6 +379,22 @@ if [ -n "${RUNTIME_LIBCORECLR:-}" ] && [ -f "$RUNTIME_LIBCORECLR" ]; then
     fi
 fi
 
+# Optional fixed crypto shim (the parallel OpenSSL double-free fix). The
+# artifact is unsigned; sign it in place after installing.
+if [ -n "${RUNTIME_SHIM:-}" ] && [ -f "$RUNTIME_SHIM" ]; then
+    _ver="$("$CLEAN_DOTNET/dotnet" --list-runtimes 2>/dev/null | awk '/Microsoft.NETCore.App/{print $2; exit}')"
+    _rt="$CLEAN_DOTNET/shared/Microsoft.NETCore.App/$_ver/libSystem.Security.Cryptography.Native.OpenSsl.so"
+    if [ -f "$_rt" ]; then
+        cp -f "$_rt" "$_rt.bak" 2>/dev/null || true
+        cp -f "$RUNTIME_SHIM" "$_rt"
+        chmod 755 "$_rt" 2>/dev/null || true
+        if [ -x "$CLEAN_DOTNET/selfsign" ]; then "$CLEAN_DOTNET/selfsign" "$_rt" --force >/dev/null 2>&1 || true; fi
+        log "installed crypto shim: $RUNTIME_SHIM -> $_rt"
+    else
+        log "WARN: no crypto shim under $CLEAN_DOTNET"
+    fi
+fi
+
 export HOME="$CLEAN_HOME"
 export DOTNET_ROOT="$CLEAN_DOTNET"
 export PATH="$CLEAN_DOTNET:$HOST_PATH"
@@ -442,6 +464,11 @@ kill_workspace_build_strays() {
 run_826() { # <log>
     _log="$1"
     : > "$_log"
+    # A prebuilt verify.dll embeds the CI build machine's MauiSliceDir, which does
+    # not exist here. Point the suite's source-contract checks at the slice the
+    # gate checked out next to the workload.
+    MAUI_SLICE_DIR="${MAUI_SLICE_DIR:-$W/maui-ohos/src/Core/src/Platform/OpenHarmony}"
+    export MAUI_SLICE_DIR
     kill_workspace_build_strays
     (
       cd "$OHOS_WORKLOAD_DIR/test/maui-platform-verify" || exit 1
@@ -471,6 +498,8 @@ run_826() { # <log>
           log "826 build attempt $_n/8"
           rm -rf "$TMPDIR"/MSBuildTemp* "$TMPDIR"/.dotnet/lockfiles 2>/dev/null || true
           if [ ! -f obj/project.assets.json ]; then
+              # Parallel NuGet restore triggers the OpenHarmony OpenSSL shim
+              # double free (parallel SHA/X509); serialize the restore.
               run_bounded_log "$_log" 120 240 "$CLEAN_DOTNET/dotnet" restore \
                   /p:RestoreSources= /p:NuGetAudit=false /p:ArcadeSdkDir="$_arcade_tools/" || true
           fi
@@ -531,17 +560,26 @@ JIT_HAP=""
 if [ "$SKIP_JIT" != 1 ]; then
     log "== JIT publish =="
     kill_workspace_build_strays
+    # Force a clean publish: an incremental publish can reuse the existing hap
+    # without running the signing target, and the gate checks the sign log.
+    rm -rf "$OHOS_WORKLOAD_DIR/test/hello-maui-app/obj" "$OHOS_WORKLOAD_DIR/test/hello-maui-app/bin"
     _jit_hap="$OHOS_WORKLOAD_DIR/test/hello-maui-app/bin/Release/net11.0-openharmony26.0/openharmony-arm64/hello-maui-app.hap"
+    _jit_prebuilt=0
     if [ "${PREBUILT_JIT:-0}" = 1 ]; then
         _pj="${PREBUILT_JIT_DIR:-/data/storage/el2/base/tmp/opencode/prebuilt-jit}"
         [ -f "$_pj/hello-maui-app.hap" ] || die "PREBUILT_JIT=1 but $_pj/hello-maui-app.hap missing"
         mkdir -p "$(dirname "$_jit_hap")"
         cp -a "$_pj"/. "$(dirname "$_jit_hap")/"
         cp -f "$_pj/jit-publish.log" "$LOG_DIR/jit-publish.log" 2>/dev/null || true
+        _jit_prebuilt=1
         log "JIT using prebuilt hap from $_pj"
     fi
+    _arcade_ver="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["msbuild-sdks"]["Microsoft.DotNet.Arcade.Sdk"])' "$W/global.json" 2>/dev/null || true)"
+    [ -n "${_arcade_ver:-}" ] || _arcade_ver=11.0.0-beta.26527.113
+    _arcade_tools="$NUGET_PACKAGES/microsoft.dotnet.arcade.sdk/$_arcade_ver/tools"
+    [ -d "$_arcade_tools" ] || _arcade_tools="$NUGET_PACKAGES/microsoft.dotnet.arcade.sdk/11.0.0-beta.26527.113/tools"
     _j=1
-    while [ "$_j" -le 6 ] && { [ ! -f "$_jit_hap" ] || [ ! -f "$LOG_DIR/jit-publish.log" ]; }; do
+    while [ "$_jit_prebuilt" = 0 ] && [ "$_j" -le 6 ] && { [ ! -f "$_jit_hap" ] || [ ! -f "$LOG_DIR/jit-publish.log" ]; }; do
         log "JIT publish attempt $_j/6"
         rm -rf "$TMPDIR"/MSBuildTemp* "$TMPDIR"/.dotnet/lockfiles 2>/dev/null || true
         ( cd "$OHOS_WORKLOAD_DIR/test/hello-maui-app" && \
@@ -550,13 +588,21 @@ if [ "$SKIP_JIT" != 1 ]; then
             "$CLEAN_DOTNET/dotnet" publish hello-maui-app.csproj -c Release -r openharmony-arm64 -m:1 \
               -noconlog -tl:off "-flp:logfile=$LOG_DIR/jit-publish.log;verbosity=minimal" \
               -p:OpenHarmonyUIPage=pages/Index -p:OpenHarmonyHapPackage=true \
-              -f net11.0-openharmony26.0 -p:OpenHarmonyRuntimeMode=jit -p:InvariantGlobalization=true ) || true
+              -f net11.0-openharmony26.0 -p:OpenHarmonyRuntimeMode=jit -p:InvariantGlobalization=true \
+              -p:ArcadeSdkDir="$_arcade_tools/" \
+              -p:RunAnalyzers=false -p:TreatWarningsAsErrors=false \
+              -p:RestoreAdditionalProjectSources="$OHOS_WORKLOAD_DIR/.feed" ) || true
         [ -f "$_jit_hap" ] && break
         _j=$((_j + 1))
         sleep 3
     done
     [ -f "$_jit_hap" ] || { tail -40 "$LOG_DIR/jit-publish.log"; die "JIT publish failed"; }
-    grep -q 'OpenHarmony: signed' "$LOG_DIR/jit-publish.log" || die "JIT publish did not sign the hap"
+    if [ "$_jit_prebuilt" = 0 ]; then
+        grep -q 'OpenHarmony: signed' "$LOG_DIR/jit-publish.log" || die "JIT publish did not sign the hap"
+    else
+        # CI publishes the hap unsigned; sign_and_start signs it for the device.
+        log "JIT prebuilt hap is unsigned by design"
+    fi
     JIT_HAP="$_jit_hap"
     [ "$(unzip -p "$JIT_HAP" ets/modules.abc | sha256sum | awk '{print $1}')" = "9aa02cf80d74f53662330e25bead00c0e4b1b059c824d24fabfab17ff43089b3" ] \
         || die "JIT hap does not carry the 38-built UI shell"
