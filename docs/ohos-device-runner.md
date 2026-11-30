@@ -51,12 +51,17 @@ runner (`ohos-arm64-01`). Two runner properties shape the workflow:
   gh workflow run ohos-clean-machine-ga -R springmin/sdk-ohos \
     --ref release/ohos-11.0.101-r2 \
     -f skip_device=false -f cold_nuget=false -f skip_aot=false \
-    -f sdk_tarball=/data/storage/el2/base/tmp/opencode/fullbuild-11.0.1/extracted/dotnet-sdk-11.0.101-openharmony-arm64.tar.gz \
+    -f sdk_tarball=/path/to/dotnet-sdk-11.0.101-openharmony-arm64.tar.gz \
     -f workload_bundle=/storage/Users/currentUser/springsources/ohos-workload/dist/openharmony-workload-1.0.6.tar.gz \
     -f sdk_sha256=6a09613fa13f18531d00438e9b81b9c407fdc5ed17bbf2f9770666f531a3c0b5 \
     -f workload_sha256=da143c97600701864ce835b39a5a6dabc79b56a5c38c59b8d107872416977398 \
     -f workload_version=1.0.6
   ```
+
+  Download the SDK asset from `v11.0.101-openharmony-r2` first (sha256
+  `6a09613fa13f18531d00438e9b81b9c407fdc5ed17bbf2f9770666f531a3c0b5`), or
+  point `sdk_tarball` at a local mirror. The old local `fullbuild-11.0.1`
+  extraction was removed during cleanup.
 
 - The gate uses the local NativeAOT feed to avoid release-asset downloads:
 
