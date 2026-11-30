@@ -26,14 +26,66 @@ The script connects to `127.0.0.1:<port>`, runs `shell echo hdc-ok`, reads the
 UDID, and prints the `gh secret set OHOS_UDID` command.
 
 The workflow uses `eng/ohos-install/hdc-wireless.sh` as `HDC`; the helper
-reads the port dynamically and keeps the existing hdcp4 server/key. Do not start
-a new hdc server or kill the authorized one.
+reads the port dynamically. If the target becomes `Unauthorized`, follow
+"hdc authorization recovery" below instead of reusing the old key.
 
-## If the connection is lost
+## hdc authorization recovery
 
-1. Keep USB debugging on.
-2. Toggle wireless debugging off/on.
-3. Run the setup script again.
-4. If the device shows a new authorization dialog, approve it.
-5. Do not delete `~/.harmony/hdckey*`; the old encrypted key cannot be
-   recovered without the HUKS credential service.
+The hdc server authenticates to the local daemon with a **HUKS-wrapped key**.
+Do **not** pre-create `hdckey`, `hdckey.key`, or `hdckey.pub` with OpenSSL: the
+hdc server cannot load an OpenSSL key and the daemon rejects the signature
+(`load prikey ... failed`, `Auth failed`, `DAEMON_UNAUTH`). The server must
+generate its own key pair.
+
+Symptom of a mismatched key:
+
+```text
+RsaSignAndBase64: load prikey from file(.../hdckey) failed
+ServerSessionHandshake: Auth failed
+target 127.0.0.1:<port>  TCP  Unauthorized
+```
+
+Recovery:
+
+```sh
+HDC=/storage/Users/currentUser/.ohos-tools/hdcp4
+HOME=/data/storage/el2/base/tmp/opencode/hdc-home
+
+# Stop the old server and remove the stale sandbox socket.
+for p in $(ps -eo pid=,comm= | awk '$2=="hdcp4"{print $1}'); do kill -9 "$p"; done
+rm -f /data/storage/el2/base/tmp/h
+
+# Remove old keys; the server generates a fresh HUKS key pair on startup.
+rm -f "$HOME/.harmony/hdckey" "$HOME/.harmony/hdckey.key" "$HOME/.harmony/hdckey.pub"
+mkdir -p "$HOME/.harmony"
+
+HOME="$HOME" nohup "$HDC" -m -s >/tmp/hdc-server.log 2>&1 &
+sleep 2
+
+PORT="$(param get persist.hdc.port | tr -d ' \r\n')"
+HOME="$HOME" "$HDC" tconn "127.0.0.1:$PORT"
+HOME="$HOME" "$HDC" list targets -v     # expect TCP Connected
+HOME="$HOME" "$HDC" -t "127.0.0.1:$PORT" shell 'bm get --udid'
+```
+
+Notes:
+
+- Use **loopback** `127.0.0.1:$(param get persist.hdc.port)`. The LAN address
+  (for example `7.247.187.221:...`) may be unreachable from the sandbox shell
+  even when the daemon is up.
+- The hdc daemon shows a `USBDebugDialog` for a new key; it can close after a
+  few seconds. Approve **Allow / 始终允许** immediately, or repeat
+  `tconn` until the target is authorized.
+- The self-generated key is accepted without an OpenSSL key exchange. Once
+  `list targets -v` shows `TCP Connected`, the gate can install and start HAPs.
+- After a reboot the wireless-debugging port changes; always reread
+  `param get persist.hdc.port`.
+- A minimal wrapper for the measurement/gate scripts:
+
+  ```sh
+  #!/bin/sh
+  export HOME=/data/storage/el2/base/tmp/opencode/hdc-home
+  HDC=/storage/Users/currentUser/.ohos-tools/hdcp4
+  PORT=$(param get persist.hdc.port | tr -d ' \r\n')
+  exec timeout 900 "$HDC" -t "127.0.0.1:$PORT" "$@"
+  ```
