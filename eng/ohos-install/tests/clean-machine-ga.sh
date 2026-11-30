@@ -679,8 +679,17 @@ if [ "$SKIP_AOT" != 1 ]; then
     grep -q 'EXIT=0' "$AOT_WORKDIR/publish-aot.log" || { tail -40 "$LOG_DIR/aot-publish.log"; die "AOT publish failed"; }
     AOT_HAP="$OHOS_WORKLOAD_DIR/test/hello-maui-app/bin/Release/net11.0-openharmony26.0/openharmony-arm64/hello-maui-app.hap"
     [ -f "$AOT_HAP" ] || die "AOT hap missing"
-    [ -f "$OHOS_WORKLOAD_DIR/test/hello-maui-app/bin/Release/net11.0-openharmony26.0/openharmony-arm64/publish/libhello-maui-app.so" ] \
-        || die "AOT native library missing"
+    AOT_APP_LIB="$OHOS_WORKLOAD_DIR/test/hello-maui-app/bin/Release/net11.0-openharmony26.0/openharmony-arm64/publish/libhello-maui-app.so"
+    [ -f "$AOT_APP_LIB" ] || die "AOT native library missing"
+    # AOT regression: the app library must link the runtime native archive
+    # (no undefined SystemNative_*) and expose the host entry point. A bare
+    # LinkerArg in an app project replaces the SDK's native-library arguments
+    # and makes the host fall back to JIT with a library it cannot load.
+    if command -v llvm-nm >/dev/null 2>&1; then _aot_nm=llvm-nm; else _aot_nm=nm; fi
+    "$_aot_nm" -D -u "$AOT_APP_LIB" 2>/dev/null | grep -q 'SystemNative_' \
+        && die "AOT app library has undefined SystemNative_* (native archive not linked)"
+    "$_aot_nm" -D --defined-only "$AOT_APP_LIB" 2>/dev/null | grep -q 'openharmony_app_main' \
+        || die "AOT app library has no openharmony_app_main export"
     for w in IL2026 IL3050 IL3051; do
         n="$(awk -v w="$w" '$1 == w { print $2; exit }' "$AOT_WORKDIR/publish-aot.log" 2>/dev/null)"
         [ "${n:-1}" -eq 0 ] || die "AOT IL gate $w=${n:-missing}"
