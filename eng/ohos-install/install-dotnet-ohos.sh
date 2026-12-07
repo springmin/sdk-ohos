@@ -89,13 +89,13 @@ fi
 # "sdk"/"runtime" resolve through this table; asset names derive from the
 # version pins in versions.env.
 RELEASES="
-  sdk|sdk-ohos|v${SDK_VERSION}-ohos|dotnet-sdk-${SDK_VERSION}-${RID}.tar.gz
-  runtime|runtime-ohos|v${RT_VERSION}-ohos|dotnet-runtime-${RT_VERSION}-${RID}.tar.gz
+  sdk|sdk-ohos|${SDK_RELEASE_TAG:-v${SDK_VERSION}-ohos}|dotnet-sdk-${SDK_VERSION}-${RID}.tar.gz
+  runtime|runtime-ohos|${RUNTIME_RELEASE_TAG:-v${RT_VERSION}-ohos}|dotnet-runtime-${RT_VERSION}-${RID}.tar.gz
 "
 # aspnetcore runtime is embedded in the SDK since 2026-08-26; kept here for
 # standalone runtime installs that also want ASP.NET Core.
 ASPNETCORE_REPO="aspnetcore-ohos"
-ASPNETCORE_TAG="v${RT_VERSION}-ohos"
+ASPNETCORE_TAG="${RUNTIME_RELEASE_TAG:-v${RT_VERSION}-ohos}"
 ASPNETCORE_FILE="aspnetcore-runtime-${RT_VERSION}-${RID}.tar.gz"
 
 INSTALL_DIR="${INSTALL_DIR:-${HOME}/.dotnet}"
@@ -431,13 +431,13 @@ resolve_choice() { # "sdk"|"runtime"|local path|url
     arg="$1"
     case "$arg" in
         sdk)
-            repo="sdk-ohos"; tag="v${SDK_VERSION}-ohos"; file="dotnet-sdk-${SDK_VERSION}-${RID}.tar.gz"
+            repo="sdk-ohos"; tag="${SDK_RELEASE_TAG:-v${SDK_VERSION}-ohos}"; file="dotnet-sdk-${SDK_VERSION}-${RID}.tar.gz"
             RESOLVED_FILE="$file"
             RESOLVED_URL="https://github.com/${GH_USER}/${repo}/releases/download/${tag}/${file}"
             RESOLVED_ANCHOR="$(anchored_asset_sha256 "$file")"
             ;;
         runtime)
-            repo="runtime-ohos"; tag="v${RT_VERSION}-ohos"; file="dotnet-runtime-${RT_VERSION}-${RID}.tar.gz"
+            repo="runtime-ohos"; tag="${RUNTIME_RELEASE_TAG:-v${RT_VERSION}-ohos}"; file="dotnet-runtime-${RT_VERSION}-${RID}.tar.gz"
             RESOLVED_FILE="$file"
             RESOLVED_URL="https://github.com/${GH_USER}/${repo}/releases/download/${tag}/${file}"
             RESOLVED_ANCHOR="$(anchored_asset_sha256 "$file")"
