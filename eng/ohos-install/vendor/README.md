@@ -11,8 +11,10 @@ checkout or a network fetch at install time.
 | `dotnet-install-ohos.sh` | `springmin/install-scripts-ohos` `src/dotnet-install-ohos.sh` @ `daa6ca5` |
 
 Both files keep their MIT headers. `dotnet-install.sh` is a fork of
-`dotnet/install-scripts`; the detection-only subset is proposed upstream as
-[dotnet/install-scripts#752](https://github.com/dotnet/install-scripts/pull/752).
+`dotnet/install-scripts`. The detection-only subset was proposed upstream as
+[dotnet/install-scripts#752](https://github.com/dotnet/install-scripts/pull/752),
+but that PR is now closed; OpenHarmony detection and the installer flow stay
+downstream.
 
 ## Refresh
 
