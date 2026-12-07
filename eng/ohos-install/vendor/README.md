@@ -7,7 +7,7 @@ checkout or a network fetch at install time.
 
 | File | Source |
 |---|---|
-| `dotnet-install.sh` | `springmin/install-scripts-ohos` `src/dotnet-install.sh` @ `daa6ca5` |
+| `dotnet-install.sh` | `springmin/install-scripts-ohos` `src/dotnet-install.sh` @ `7c17ade` |
 | `dotnet-install-ohos.sh` | `springmin/install-scripts-ohos` `src/dotnet-install-ohos.sh` @ `daa6ca5` |
 
 Both files keep their MIT headers. `dotnet-install.sh` is a fork of

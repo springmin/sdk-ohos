@@ -1322,6 +1322,25 @@ extract_dotnet_package() {
 
     local failed=false
     tar -xzf "$zip_path" -C "$temp_out_path" > /dev/null || failed=true
+    if [ "$failed" = true ] && machine_has "python3"; then
+        # OpenHarmony's toybox tar rejects some valid symlink targets in the SDK
+        # pack (for example the AspNetCore.App.Ref analyzer links). Match the
+        # full installer and retry with Python's tarfile.
+        say_warning "tar extraction failed; retrying with python3 tarfile"
+        rm -rf "$temp_out_path"
+        mkdir -p "$temp_out_path"
+        if python3 - "$zip_path" "$temp_out_path" <<'PY'
+import sys, tarfile
+with tarfile.open(sys.argv[1], 'r:*') as t:
+    try:
+        t.extractall(sys.argv[2], filter='fully_trusted')
+    except TypeError:  # Python < 3.12 has no filter= parameter
+        t.extractall(sys.argv[2])
+PY
+        then
+            failed=false
+        fi
+    fi
 
     local folders_with_version_regex='^.*/[0-9]+\.[0-9]+[^/]+/'
     find "$temp_out_path" \( -type f -o -type l \) | grep -Eo "$folders_with_version_regex" | sort | copy_files_or_dirs_from_list "$temp_out_path" "$out_path" false
