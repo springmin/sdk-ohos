@@ -134,7 +134,7 @@ installer_tests() {
 
     # ------------------------------------------------- workload bundle anchor
     wl_asset="openharmony-workload-${WORKLOAD_BUNDLE_VERSION}.tar.gz"
-    wl_url="https://github.com/${GH_USER}/sdk-ohos/releases/download/workload-latest/${wl_asset}"
+    wl_url="https://github.com/${GH_USER}/sdk-ohos/releases/download/workload-${WORKLOAD_BUNDLE_VERSION}/${wl_asset}"
 
     wl_anchor="$(workload_anchor_sha256 "$wl_asset")"
     if [ "$wl_anchor" = "$WORKLOAD_BUNDLE_SHA256" ] && printf '%s' "$wl_anchor" | grep -qE '^[0-9a-f]{64}$'; then
@@ -213,6 +213,16 @@ installer_tests() {
     out="$(curl() { return 1; }; ALLOW_MISSING_WORKLOAD=0; INSTALL_DIR="$wl_install"; export ALLOW_MISSING_WORKLOAD INSTALL_DIR; install_workload 2>&1)"; rc=$?
     expect_msg "$out" "could not extract" "a local bundle matching the anchor passes verification"
     [ "$rc" -ne 0 ] || fail "the stubbed extraction failure must not report success"
+
+    # Pin-first contract: the versioned workload release is attempted before the
+    # rolling workload-latest asset, so a stale latest cannot override the SDK pin.
+    pinned_line="$(grep -n 'releases/download/workload-${WORKLOAD_BUNDLE_VERSION}' "$OHOS_DIR/install-dotnet-ohos.sh" | head -n 1 | cut -d: -f1)"
+    latest_line="$(grep -n 'releases/download/workload-latest' "$OHOS_DIR/install-dotnet-ohos.sh" | head -n 1 | cut -d: -f1)"
+    if [ -n "$pinned_line" ] && [ -n "$latest_line" ] && [ "$pinned_line" -lt "$latest_line" ]; then
+        pass "the pinned workload release is preferred over workload-latest"
+    else
+        fail "the pinned workload release is not preferred over workload-latest (pinned=$pinned_line latest=$latest_line)"
+    fi
 }
 
 

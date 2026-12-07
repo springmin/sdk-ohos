@@ -687,6 +687,33 @@ install_workload() {
                 fi
             fi
         done
+        if [ -z "$tb" ] && [ -n "${WORKLOAD_BUNDLE_VERSION:-}" ]; then
+            # Prefer the workload version pinned by versions.env. The rolling
+            # workload-latest asset and the newest-release fallback below are
+            # conveniences; they must not silently override the SDK's pin.
+            pinned_asset="openharmony-workload-${WORKLOAD_BUNDLE_VERSION}.tar.gz"
+            pinned_url="https://github.com/${GH_USER}/sdk-ohos/releases/download/workload-${WORKLOAD_BUNDLE_VERSION}/${pinned_asset}"
+            pinned_tb="${INSTALL_DIR}/workload/pinned/${pinned_asset}"
+            mkdir -p "${INSTALL_DIR}/workload/pinned"
+            if [ -f "$pinned_tb" ]; then
+                pinned_sha="$(workload_expected_sha256 "$pinned_asset" "$pinned_url")"
+                if [ -z "$pinned_sha" ] || ! verify_sha256 "$pinned_tb" "$pinned_sha" "cached pinned workload bundle"; then
+                    info "dropping cached pinned workload bundle (no verifiable checksum)"
+                    rm -f "$pinned_tb"
+                fi
+            fi
+            if [ ! -f "$pinned_tb" ]; then
+                if curl -fsIL --connect-timeout 20 "$pinned_url" >/dev/null 2>&1; then
+                    download_workload_bundle "$pinned_url" "$pinned_tb" "$pinned_asset" \
+                        "workload bundle (pinned ${WORKLOAD_BUNDLE_VERSION})" \
+                        || rm -f "$pinned_tb"
+                fi
+            fi
+            [ -f "$pinned_tb" ] && tb="$pinned_tb"
+        fi
+        if [ -z "$tb" ] && [ -n "${WORKLOAD_BUNDLE_VERSION:-}" ]; then
+            warn_echo "WARN: pinned workload ${WORKLOAD_BUNDLE_VERSION} is unavailable; falling back to workload-latest/newest release"
+        fi
         if [ -z "$tb" ]; then
             # Rolling release with a stable asset name: no GitHub API needed (works without
             # gh and avoids anonymous rate limits). Cached for 7 days and re-verified
