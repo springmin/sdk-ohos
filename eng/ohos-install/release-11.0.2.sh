@@ -9,7 +9,7 @@
 #   --apply       rewrite BOOTSTRAP_SDK_VERSION/BOOTSTRAP_RUNTIME_VERSION in
 #                 versions.env (backup first); review, commit and push prep/11.0.2
 #   --dispatch    trigger ohos-full-build on prep/11.0.2 (requires GH_TOKEN)
-#   --verify      check the v11.0.2-ohos release assets in runtime/aspnetcore
+#   --verify      check the v11.0.2-openharmony release assets in runtime/aspnetcore
 #   --full        --apply + --dispatch
 #   --validation  dispatch with skip_sdk=true and upload_release=false
 #
@@ -186,10 +186,10 @@ PY
 fi
 
 if [ "$VERIFY" = 1 ]; then
-    echo "checking v$TARGET-ohos release assets"
+    echo "checking v$TARGET-openharmony release assets"
     for repo in runtime-ohos aspnetcore-ohos; do
         echo "== $repo =="
-        api GET "/repos/$OWNER/$repo/releases/tags/v$TARGET-ohos" \
+        api GET "/repos/$OWNER/$repo/releases/tags/v$TARGET-openharmony" \
             | python3 - "$repo" "$TARGET" <<'PY'
 import json, sys
 repo, target = sys.argv[1:3]
@@ -211,7 +211,7 @@ fi
 cat <<EOF
 
 Post-build next steps:
-1. Verify the v$TARGET-ohos releases (--verify) contain the two runtime packs.
+1. Verify the v$TARGET-openharmony releases (--verify) contain the two runtime packs.
 2. Dispatch ohos-workload-bundle on ohos-workload prep/11.0.2:
    workload_version=1.0.7, sdk_pack_version=1.0.4, old_sdk_pack=1.0.3,
    internal_pack_version=1.0.0, runtime_version=$TARGET, release_tag=''

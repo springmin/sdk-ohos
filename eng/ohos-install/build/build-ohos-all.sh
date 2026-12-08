@@ -125,7 +125,7 @@ STOCK_CROSSGEN2_SHA256="${STOCK_CROSSGEN2_SHA256:-$(stock_crossgen2_sha256 "$STO
 # Reference runtime pack: metadata + PGO mibc source (the ohos-arm64 R2R-PGO
 # build pinned in versions.env). Downloaded on demand, sha256-pinned; a manually
 # placed $SCRIPT_DIR/third-party/<asset> still takes precedence.
-REFERENCE_RUNTIME_PACK_URL="${REFERENCE_RUNTIME_PACK_URL:-https://github.com/${GH_USER}/runtime-ohos/releases/download/v${REFERENCE_RUNTIME_PACK_VERSION}-ohos/${REFERENCE_RUNTIME_PACK_ASSET}}"
+REFERENCE_RUNTIME_PACK_URL="${REFERENCE_RUNTIME_PACK_URL:-https://github.com/${GH_USER}/runtime-ohos/releases/download/v${REFERENCE_RUNTIME_PACK_VERSION}-openharmony/${REFERENCE_RUNTIME_PACK_ASSET}}"
 REFERENCE_RUNTIME_PACK=""
 # Framework-wide R2R overlay (mac model): 1 = compile all PureIL framework
 # assemblies at pack build and overlay them (device SCD+R2R becomes app-only).
@@ -1035,7 +1035,7 @@ seed_musl_runtime_pack_alias_from_release() {
   local rid="$RID"
   local src="$WORK/Microsoft.NETCore.App.Runtime.$rid.$RT_VERSION.nupkg"
   if [ ! -f "$src" ]; then
-    local url="https://github.com/${GH_USER}/runtime-ohos/releases/download/v${RT_VERSION}-ohos/Microsoft.NETCore.App.Runtime.$rid.$RT_VERSION.nupkg"
+    local url="https://github.com/${GH_USER}/runtime-ohos/releases/download/v${RT_VERSION}-openharmony/Microsoft.NETCore.App.Runtime.$rid.$RT_VERSION.nupkg"
     info "fetching published OpenHarmony runtime pack for the linux-musl alias..."
     if ! fetch_verified "$url" "$src" "" "OpenHarmony runtime pack $RT_VERSION"; then
       # Bootstrap: the first build of a new line runs before its own release
@@ -1048,7 +1048,7 @@ seed_musl_runtime_pack_alias_from_release() {
       local fb="${ALIAS_SOURCE_RUNTIME_VERSION:-}"
       if [ -n "$fb" ] && [ "$fb" != "$RT_VERSION" ]; then
         local fbsrc="$WORK/Microsoft.NETCore.App.Runtime.$rid.$fb.nupkg"
-        local fburl="https://github.com/${GH_USER}/runtime-ohos/releases/download/v${fb}-ohos/Microsoft.NETCore.App.Runtime.$rid.$fb.nupkg"
+        local fburl="https://github.com/${GH_USER}/runtime-ohos/releases/download/v${fb}-openharmony/Microsoft.NETCore.App.Runtime.$rid.$fb.nupkg"
         info "runtime pack alias: $RT_VERSION is not published yet; falling back to $fb"
         if fetch_verified "$fburl" "$fbsrc" "" "OpenHarmony runtime pack $fb (alias bootstrap source)"; then
           src="$fbsrc"

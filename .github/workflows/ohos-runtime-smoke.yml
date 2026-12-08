@@ -48,7 +48,7 @@ jobs:
           SDK_VERSION: ${{ inputs.sdk_version }}
         run: |
           set -eu
-          base="https://github.com/springmin/sdk-ohos/releases/download/v${SDK_VERSION}-ohos"
+          base="https://github.com/springmin/sdk-ohos/releases/download/v${SDK_VERSION}-openharmony"
           curl -fL -o /tmp/sdk.tar.gz "$base/dotnet-sdk-${SDK_VERSION}-openharmony-arm64.tar.gz"
           curl -fL -o /tmp/SHA256SUMS "$base/SHA256SUMS"
           want="$(grep "dotnet-sdk-${SDK_VERSION}-openharmony-arm64.tar.gz" /tmp/SHA256SUMS | cut -d' ' -f1)"

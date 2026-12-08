@@ -13,8 +13,8 @@
 set -e
 SDK_REPO=springmin/sdk-ohos
 RUNTIME_REPO=springmin/runtime-ohos
-SDK_TAG="${1:-v11.0.100-rc.2.26451.109-ohos}"
-RUNTIME_TAG="${2:-v11.0.0-rc.1.26451.109-ohos}"
+SDK_TAG="${1:-v11.0.100-openharmony}"
+RUNTIME_TAG="${2:-v11.0.2-openharmony}"
 SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 T="$(mktemp -d "${TMPDIR:-/tmp}/ohos-anchors.XXXXXX")"
