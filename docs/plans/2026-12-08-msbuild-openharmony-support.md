@@ -1,0 +1,141 @@
+# MSBuild on OpenHarmony — support analysis
+
+**Date:** 2026-12-08
+**Scope:** does MSBuild support OpenHarmony, and what would upstream porting require?
+
+## Verdict
+
+MSBuild is split into two layers:
+
+1. **The engine** (evaluation, scheduling, tasks) needs no OpenHarmony-specific
+   code. The runtime fork makes `OperatingSystem.IsOSPlatform("Linux")` return
+   true on OpenHarmony, and MSBuild's Unix detection then selects the Unix code
+   paths. `dotnet msbuild` / `dotnet build` are the supported entry points; the
+   native `MSBuild.exe` apphost is Windows-only.
+2. **Building for OpenHarmony** (TFM/RID/pack resolution) is *not* an MSBuild
+   core feature. It lives in the SDK fork and the `Microsoft.OpenHarmony.Sdk`
+   workload: `TargetPlatformIdentifier=openharmony`, `TargetPlatformSupported`,
+   the portable RID graph, and the apphost-less publish model.
+
+Upstream has no explicit OpenHarmony support in either layer. The fork carries
+the minimum changes needed, and they are concentrated outside MSBuild.
+
+## Evidence
+
+### Runtime: the Linux alias is the MSBuild enabler
+
+`runtime-ohos/src/libraries/System.Private.CoreLib/src/System/OperatingSystem.cs`
+(`TARGET_OPENHARMONY`):
+
+```csharp
+return platform.Equals(OSPlatformName, StringComparison.OrdinalIgnoreCase)
+#if TARGET_OPENHARMONY
+    // OpenHarmony is Linux-ABI ... callers that probe for Linux -
+    // for example MSBuild's IsOSPlatform(OSPlatform.Linux), which selects sh
+    // vs Windows-style Exec scripts - behave as on Linux on device, while
+    // OPENHARMONY stays the canonical name.
+    || platform.Equals("LINUX", StringComparison.OrdinalIgnoreCase)
+#endif
+```
+
+The OS name stays `OPENHARMONY`; only the Linux probe is aliased.
+
+### MSBuild: Unix detection and Exec
+
+- `src/Framework/NativeMethods.cs`: `s_isUnixLike = IsLinux || IsOSX || IsBSD || IsHaiku`;
+  `IsLinux => RuntimeInformation.IsOSPlatform(OSPlatform.Linux)`.
+- `src/Tasks/Exec.cs`: `if (NativeMethodsShared.IsUnixLike)` writes `#!/bin/sh`
+  scripts; the `cmd.exe` path is Windows-only.
+- `src/MSBuild/MSBuild.csproj`: `RuntimeIdentifiers` are `win7-x86;win7-x64`;
+  Unix runs `dotnet MSBuild.dll` (the CLI forwards to it).
+- `FileUtilities` uses `Path.DirectorySeparatorChar` / `IsUnixLike` for path
+  fixing and trailing slashes.
+
+### SDK/workload: the actual OpenHarmony platform support
+
+`ohos-workload/packs/Microsoft.OpenHarmony.Sdk/<ver>/Sdk/Sdk.targets`:
+
+```xml
+<PropertyGroup Condition=" '$(TargetPlatformIdentifier)' == 'openharmony' ">
+  <TargetPlatformSupported>true</TargetPlatformSupported>
+  <TargetPlatformDisplayName>OpenHarmony</TargetPlatformDisplayName>
+  <RuntimeIdentifier Condition=" ... ">openharmony-arm64</RuntimeIdentifier>
+  <_RuntimeIdentifierUsesAppHost Condition=" ... ">false</_RuntimeIdentifierUsesAppHost>
+  <RuntimeIdentifierGraphPath Condition=" ... ">.../PortableRuntimeIdentifierGraph.openharmony.json</RuntimeIdentifierGraphPath>
+</PropertyGroup>
+```
+
+`eng/PortableRuntimeIdentifierGraph.openharmony.json` adds `openharmony`,
+`openharmony-arm`, `openharmony-arm64`, `openharmony-x64` (importing the Linux
+arms). The SDK layout has OpenHarmony conditions for the redist, bundled
+manifests, crossgen, and the CLI bakes sandbox defaults
+(`DOTNET_EnableWriteXorExecute=0`, invariant globalization, no logo) for MSBuild,
+csc and apphosts.
+
+### Build infrastructure
+
+The `msbuild` fork's `eng/common` already recognizes an OpenHarmony host:
+`init-os-and-arch.sh` (`os=openharmony`),
+`init-distro-rid.sh` (`openharmony.<api>-<arch>`), and
+`cross/toolchain.cmake` (`OPENHARMONY`). That is for building MSBuild itself on
+the device, not for the engine's runtime behavior.
+
+## What works today
+
+- `dotnet msbuild` / `dotnet build` select Unix paths (`/bin/sh`, `/`
+  separators, no registry) because `IsUnixLike` is true.
+- The SDK/workload resolves `net11.0-openharmony<api>` and
+  `openharmony-arm64`, with the portable RID graph and apphost-less output.
+- The device matrix exercises the published runtime, Kestrel/ASP.NET Core,
+  HTTP/3 and `/exec`; it does not run a device-side `dotnet build`.
+
+## Gaps and porting work
+
+### If the runtime alias is not accepted upstream
+
+MSBuild's Unix branches would be false on device. The minimal fixes:
+
+- `NativeMethodsShared`: add `IsOpenHarmony` (or make `IsLinux` consider
+  `OSPlatform.Create("OPENHARMONY")`), include it in `IsUnixLike`.
+- Any other `OSPlatform` checks in `Microsoft.Build.Tasks` / `Utilities`
+  (path, process, console) — audit with `grep -rn "OSPlatform"`.
+
+### SDK/platform (the bulk of the work, already in the fork)
+
+- `TargetPlatformIdentifier`/`TargetPlatformSupported` registration and the
+  `Microsoft.OpenHarmony.Sdk` workload targets.
+- `KnownFrameworkReference` / `KnownRuntimePack` for
+  `Microsoft.OpenHarmony.App.Ref/Runtime/Host`.
+- Portable and full RID graphs (`openharmony-*`).
+- `NETCoreSdkRuntimeIdentifier` / `NETCoreSdkPortableRuntimeIdentifier` for an
+  OpenHarmony-hosted SDK.
+- Apphost-less publishing (`_RuntimeIdentifierUsesAppHost=false`; the HAP host
+  loads hostfxr) and ELF signing (`OpenHarmonyCodesign`).
+- NativeAOT (`Microsoft.DotNet.ILCompiler` for `openharmony-arm64`) and R2R
+  crossgen2 host tools.
+- NuGet RID fallback/restore for `openharmony-*`.
+- Test platform (`Microsoft.NET.Test.Sdk`/testhost) on device — not validated.
+
+### Not needed
+
+- A native `MSBuild` apphost: use `dotnet msbuild`.
+- MSBuild core target-platform logic: it is target-agnostic; the workload owns
+  the TFM/RID mapping.
+- `cmd.exe`/registry paths: already guarded by `IsWindows`/`IsUnixLike`.
+
+## Validation gaps
+
+1. Device-side `dotnet build` of a small project (not just published apps).
+2. MSBuild node reuse / MSBuild server on device (`System.IO.Pipes` over Unix
+   sockets); fallback `--disable-build-servers` / `-nodeReuse:false` if the
+   sandbox denies AF_UNIX bind.
+3. `dotnet test` / testhost on device.
+4. `dotnet watch` (FileSystemWatcher/inotify) on device.
+
+## Recommendation
+
+Do not fork MSBuild core. Keep the runtime's Linux alias and the
+SDK/workload platform registration, then add a device-side `dotnet build`
+smoke test and a testhost check. If upstreaming, start with the runtime alias
+and the portable RID graph/platform registration; the MSBuild engine changes
+are small and only needed if the alias is rejected.
