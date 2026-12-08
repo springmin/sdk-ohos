@@ -301,7 +301,7 @@ if [ "$VERIFY" = 1 ]; then
     for repo in runtime-ohos aspnetcore-ohos; do
         echo "== $repo =="
         api GET "/repos/$OWNER/$repo/releases/tags/v$TARGET-openharmony" \
-            | python3 - "$repo" "$TARGET" <<'PY'
+            | python3 -c '
 import json, sys
 repo, target = sys.argv[1:3]
 try:
@@ -315,7 +315,7 @@ need = ("Microsoft.NETCore.App.Runtime.openharmony-arm64" if repo == "runtime-oh
 match = [n for n in names if n.startswith(need) and target in n and "symbols" not in n]
 print("  tag:", d.get("tag_name"), "assets:", len(names))
 print("  expected nupkg:", match[0] if match else "MISSING")
-PY
+' "$repo" "$TARGET"
     done
     echo "== sdk-ohos ($SDK_TAG) =="
     api GET "/repos/$OWNER/sdk-ohos/releases/tags/$SDK_TAG" \
@@ -337,7 +337,7 @@ fi
 if [ "$FINALIZE_SDK" = 1 ]; then
     echo "checking sdk-ohos release $SDK_TAG"
     if ! api GET "/repos/$OWNER/sdk-ohos/releases/tags/$SDK_TAG" \
-        | python3 - "$SDK_TAG" <<'PY'
+        | python3 -c '
 import json, sys
 tag = sys.argv[1]
 try:
@@ -351,7 +351,7 @@ if want not in names:
     print("  %s is missing %s" % (tag, want))
     raise SystemExit(1)
 print("  %s has %s" % (tag, want))
-PY
+' "$SDK_TAG"
     then
         echo "SDK release not ready; nothing to finalize." >&2
         exit 1
