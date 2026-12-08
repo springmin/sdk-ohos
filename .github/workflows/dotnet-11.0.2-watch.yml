@@ -1,0 +1,36 @@
+name: dotnet-11.0.2-watch
+
+# Poll the official .NET release metadata and tags for 11.0.2. The scheduled
+# run fails (exit 10) when the release is out, so the GitHub notification is
+# the prompt to run the post-release pin update + build batch. Manual dispatch
+# runs the same poll without waiting for the schedule.
+on:
+  schedule:
+    - cron: '17 3 * * 1' # Mondays 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out sdk-ohos
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Poll official 11.0.2 release
+        run: |
+          set +e
+          sh eng/ohos-install/check-dotnet-11.0.2.sh
+          rc=$?
+          set -e
+          case "$rc" in
+            0)  echo "11.0.2-WATCH: not released yet; keep waiting" ;;
+            10) echo "::warning title=11.0.2-WATCH released::official .NET 11.0.2 is out; run the post-release pin update + ohos-full-build batch" ;;
+            *)  echo "::error title=11.0.2-WATCH poll failed::every poll source failed; the watch result is unknown" ;;
+          esac
+          exit "$rc"
