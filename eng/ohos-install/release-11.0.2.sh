@@ -12,6 +12,8 @@
 #   --verify      check the v11.0.2-openharmony release assets in runtime/aspnetcore
 #   --full        --apply + --dispatch
 #   --validation  dispatch with skip_sdk=true and upload_release=false
+#   --preflight   read-only readiness check (pins, tags, reference pack,
+#                 release secret); runnable before the official release
 #
 # The script does not commit/push. The workflow checks out the pushed branch,
 # so push the versions.env change before --dispatch.
@@ -27,6 +29,7 @@ APPLY=0
 DISPATCH=0
 VERIFY=0
 VALIDATION=0
+PREFLIGHT=0
 
 for arg in "$@"; do
     case "$arg" in
@@ -35,6 +38,7 @@ for arg in "$@"; do
         --verify) VERIFY=1 ;;
         --full) APPLY=1; DISPATCH=1 ;;
         --validation) VALIDATION=1; DISPATCH=1 ;;
+        --preflight) PREFLIGHT=1 ;;
         -h|--help)
             sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
@@ -65,6 +69,81 @@ api() { # <method> <path> [body]
         fi
     fi
 }
+
+
+preflight() {
+    fails=0
+    pass() { echo "PASS: $*"; }
+    warn() { echo "WARN: $*"; }
+    fail() { echo "FAIL: $*"; fails=$((fails + 1)); }
+
+    echo "== versions.env pins =="
+    rt="$(sed -n 's/.*RT_VERSION:=\([^}"]*\).*/\1/p' "$VERSIONS" | head -1)"
+    wr="$(sed -n 's/.*WORKLOAD_RUNTIME_VERSION:=\([^}"]*\).*/\1/p' "$VERSIONS" | head -1)"
+    sdk_tag="$(sed -n 's/.*SDK_RELEASE_TAG:=\([^}"]*\).*/\1/p' "$VERSIONS" | head -1)"
+    refver="$(sed -n 's/.*REFERENCE_RUNTIME_PACK_VERSION:=\([^}"]*\).*/\1/p' "$VERSIONS" | head -1)"
+    [ "$rt" = "$TARGET" ] && pass "RT_VERSION=$rt" || fail "RT_VERSION=$rt (want $TARGET)"
+    [ "$wr" = "$TARGET" ] && pass "WORKLOAD_RUNTIME_VERSION=$wr" || fail "WORKLOAD_RUNTIME_VERSION=$wr (want $TARGET)"
+    [ -n "$sdk_tag" ] && pass "SDK_RELEASE_TAG=$sdk_tag" || fail "SDK_RELEASE_TAG is empty"
+    [ -n "$refver" ] && pass "REFERENCE_RUNTIME_PACK_VERSION=$refver" || fail "REFERENCE_RUNTIME_PACK_VERSION is empty"
+
+    echo "== release tags (expected absent before the release) =="
+    for repo in runtime-ohos aspnetcore-ohos; do
+        out="$(timeout 30 git ls-remote --tags "https://github.com/$OWNER/$repo.git" \
+            "refs/tags/v$TARGET-openharmony" 2>/dev/null || true)"
+        if [ -n "$out" ]; then
+            warn "$repo v$TARGET-openharmony already exists (a re-release will clobber it)"
+        else
+            pass "$repo v$TARGET-openharmony absent"
+        fi
+    done
+
+    echo "== reference runtime pack (R2R-PGO) =="
+    refasset="Microsoft.NETCore.App.Runtime.ohos-arm64.$refver-R2R-PGO.nupkg"
+    for tag in "v$refver-openharmony" "v$refver-ohos"; do
+        # Range GET: HEAD on release assets is unreliable through the CDN.
+        code="$(curl -sSL -r 0-0 -o /dev/null -w '%{http_code}' --max-time 60 \
+            "https://github.com/$OWNER/runtime-ohos/releases/download/$tag/$refasset" || true)"
+        case "$code" in
+            200|206) pass "$tag has $refasset" ;;
+            404) warn "$tag does not have the R2R-PGO asset (fallback expected)" ;;
+            *)   warn "$tag check returned http $code" ;;
+        esac
+    done
+
+    echo "== release permissions =="
+    if [ -n "$TOKEN" ]; then
+        if api GET "/repos/$OWNER/sdk-ohos/actions/secrets" \
+            | python3 -c 'import json,sys; sys.exit(0 if "OHOS_RELEASE_TOKEN" in [s["name"] for s in json.load(sys.stdin).get("secrets",[])] else 1)'
+        then
+            pass "OHOS_RELEASE_TOKEN secret present on sdk-ohos"
+        else
+            fail "OHOS_RELEASE_TOKEN secret missing on sdk-ohos"
+        fi
+        if api GET "/repos/$OWNER/sdk-ohos/releases/tags/$sdk_tag" \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if any(a.get("name","").startswith("dotnet-sdk-") for a in d.get("assets",[])) else 1)'
+        then
+            pass "$sdk_tag has a dotnet-sdk-* asset"
+        else
+            fail "$sdk_tag has no dotnet-sdk-* asset"
+        fi
+    else
+        warn "GH_TOKEN not set; skipping the secret and SDK-release checks"
+    fi
+
+    echo
+    if [ "$fails" -gt 0 ]; then
+        echo "preflight: $fails failure(s)"
+        return 1
+    fi
+    echo "preflight: OK"
+    return 0
+}
+
+if [ "$PREFLIGHT" = 1 ]; then
+    preflight
+    exit $?
+fi
 
 TMP="$(mktemp)"
 trap 'rm -f "$TMP"' EXIT
