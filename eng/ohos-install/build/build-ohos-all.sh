@@ -126,6 +126,11 @@ STOCK_CROSSGEN2_SHA256="${STOCK_CROSSGEN2_SHA256:-$(stock_crossgen2_sha256 "$STO
 # build pinned in versions.env). Downloaded on demand, sha256-pinned; a manually
 # placed $SCRIPT_DIR/third-party/<asset> still takes precedence.
 REFERENCE_RUNTIME_PACK_URL="${REFERENCE_RUNTIME_PACK_URL:-https://github.com/${GH_USER}/runtime-ohos/releases/download/v${REFERENCE_RUNTIME_PACK_VERSION}-openharmony/${REFERENCE_RUNTIME_PACK_ASSET}}"
+# The R2R-PGO asset predates the post-rename distribution releases: the
+# v<version>-openharmony release carries the renamed openharmony-* packs, but
+# this nupkg stayed on the legacy v<version>-ohos tag. Keep that tag as a
+# historical fallback (new releases never publish -ohos assets).
+REFERENCE_RUNTIME_PACK_URL_LEGACY="${REFERENCE_RUNTIME_PACK_URL_LEGACY:-https://github.com/${GH_USER}/runtime-ohos/releases/download/v${REFERENCE_RUNTIME_PACK_VERSION}-ohos/${REFERENCE_RUNTIME_PACK_ASSET}}"
 REFERENCE_RUNTIME_PACK=""
 # Framework-wide R2R overlay (mac model): 1 = compile all PureIL framework
 # assemblies at pack build and overlay them (device SCD+R2R becomes app-only).
@@ -382,7 +387,11 @@ resolve_reference_runtime_pack() {
   fi
   local dest="$SCRIPT_DIR/third-party/$REFERENCE_RUNTIME_PACK_ASSET"
   if [ ! -s "$dest" ] || [ "$(sha256sum "$dest" | cut -d' ' -f1)" != "$REFERENCE_RUNTIME_PACK_SHA256" ]; then
-    fetch_verified "$REFERENCE_RUNTIME_PACK_URL" "$dest" "$REFERENCE_RUNTIME_PACK_SHA256" "reference runtime pack (R2R-PGO)" || return 1
+    if ! fetch_verified "$REFERENCE_RUNTIME_PACK_URL" "$dest" "$REFERENCE_RUNTIME_PACK_SHA256" "reference runtime pack (R2R-PGO)"; then
+      [ -n "${REFERENCE_RUNTIME_PACK_URL_LEGACY:-}" ] || return 1
+      info "reference runtime pack: not on the -openharmony release; trying the historical -ohos tag"
+      fetch_verified "$REFERENCE_RUNTIME_PACK_URL_LEGACY" "$dest" "$REFERENCE_RUNTIME_PACK_SHA256" "reference runtime pack (R2R-PGO, legacy tag)" || return 1
+    fi
   fi
   REFERENCE_RUNTIME_PACK="$dest"
   return 0
