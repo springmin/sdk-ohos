@@ -117,9 +117,11 @@ if [ "$hit" = 1 ]; then
 2. Dispatch sdk-ohos ohos-full-build (validation first):
    runtime_ref=release/ohos-11.0.2, aspnetcore_ref=release/ohos-11.0.2,
    sdk_ref=prep/11.0.2, skip_sdk=true, upload_release=false
-   Then the release shape (skip_sdk=false, upload_release=true); pick the SDK
-   redist tag with sdk_release_tag (-rN) so v<SDK_VERSION>-openharmony is not
-   overwritten.
+   Then the release shape: skip_sdk=true, upload_release=true (runtime and
+   aspnetcore only). An SDK redist is a separate line: use an 11.0.x sdk_ref
+   and a matching sdk_release_tag (add -rN only if that release already exists).
+   Note: prep/11.0.2 tracks the 12.0 SDK line and is the tooling checkout, not
+   an 11.0 SDK redist source.
 3. Verify runtime-ohos/aspnetcore-ohos releases v11.0.2-openharmony contain the
    Microsoft.NETCore.App.Runtime/Microsoft.AspNetCore.App.Runtime
    openharmony-arm64 11.0.2 nupkgs.
