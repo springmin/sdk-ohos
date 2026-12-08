@@ -27,7 +27,7 @@ The workload manifest 1.0.1 lists the BCL runtime packs at 11.0.1. The
 container CI uses the stock linux-x64 SDK 11.0.100 (11.0.101 is not published
 for linux-x64), whose known reference still requests 11.0.0; app publishes in
 CI therefore stay on 11.0.0. The 11.0.101 servicing SDK is published for
-openharmony-arm64 (`v11.0.101-ohos`) and is the vehicle for 11.0.1 apps on a
+openharmony-arm64 (`v11.0.101-openharmony-r2`) and is the vehicle for 11.0.1 apps on a
 device/host SDK.
 
 ## M1 — MAUI slice rebased onto 11.0.10
