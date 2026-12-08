@@ -1,12 +1,15 @@
 name: dotnet-11.0.2-watch
 
-# Poll the official .NET release metadata and tags for 11.0.2. The scheduled
-# run fails (exit 10) when the release is out, so the GitHub notification is
-# the prompt to run the post-release pin update + build batch. Manual dispatch
-# runs the same poll without waiting for the schedule.
+# Poll the official .NET release metadata/tags and the dnceng Ref pack for
+# 11.0.2. "Ready" means both the release and Microsoft.NETCore.App.Ref 11.0.2
+# are available: the full build needs the Ref pack for seeding and the 11.0.2
+# runtime for the in-tree ILLink tool. The scheduled run fails (exit 10) only
+# when the build is actually ready, so the GitHub notification is the prompt
+# to run the post-release pin update + build batch. A released-but-pending
+# Ref pack is a warning (exit 0). Manual dispatch runs the same poll.
 on:
   schedule:
-    - cron: '17 3 * * 1' # Mondays 03:17 UTC
+    - cron: '17 3 * * *' # daily 03:17 UTC during the 11.0.2 release window
   workflow_dispatch:
 
 permissions:
@@ -30,7 +33,10 @@ jobs:
           set -e
           case "$rc" in
             0)  echo "11.0.2-WATCH: not released yet; keep waiting" ;;
-            10) echo "::warning title=11.0.2-WATCH released::official .NET 11.0.2 is out; run the post-release pin update + ohos-full-build batch" ;;
+            11) echo "::warning title=11.0.2-WATCH ref pack pending::11.0.2 metadata is out, but Microsoft.NETCore.App.Ref 11.0.2 is not on dnceng yet; keep waiting" ;;
+            10) echo "::warning title=11.0.2-WATCH ready::official .NET 11.0.2 and its Ref pack are out; run the post-release pin update + ohos-full-build batch" ;;
             *)  echo "::error title=11.0.2-WATCH poll failed::every poll source failed; the watch result is unknown" ;;
           esac
+          # 10 fails the job on purpose (notification); 11 is a pending state.
+          if [ "$rc" = 11 ]; then exit 0; fi
           exit "$rc"
