@@ -319,7 +319,7 @@ print("  expected nupkg:", match[0] if match else "MISSING")
     done
     echo "== sdk-ohos ($SDK_TAG) =="
     api GET "/repos/$OWNER/sdk-ohos/releases/tags/$SDK_TAG" \
-        | python3 - "$SDK_TAG" <<'PY'
+        | python3 -c '
 import json, sys
 tag = sys.argv[1]
 try:
@@ -331,7 +331,7 @@ names = [a.get("name", "") for a in d.get("assets", [])]
 want = "dotnet-sdk-11.0.102-openharmony-arm64.tar.gz"
 print("  tag:", d.get("tag_name"), "assets:", len(names))
 print("  expected sdk tarball:", want if want in names else "MISSING")
-PY
+' "$SDK_TAG"
 fi
 
 if [ "$FINALIZE_SDK" = 1 ]; then
