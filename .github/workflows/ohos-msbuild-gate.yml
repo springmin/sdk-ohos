@@ -1,0 +1,45 @@
+name: ohos-msbuild-gate
+
+# Lightweight device gate for the MSBuild/OpenHarmony path: builds a
+# net11.0-openharmony26.0 app, then builds, signs and runs a net11.0 xUnit v3
+# Microsoft.Testing.Platform test. Runs on the self-hosted OpenHarmony host and
+# does not need the device-test kit or a connected device.
+on:
+  workflow_dispatch:
+    inputs:
+      workload_source:
+        description: "Local ohos-workload checkout on the runner"
+        required: false
+        default: "/storage/Users/currentUser/Sources/ohos-workload"
+  push:
+    paths:
+      - '.github/workflows/ohos-msbuild-gate.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: dotnet build + MTP test
+    runs-on: [self-hosted, openharmony, ohos-arm64]
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      MSBUILDDISABLENODEREUSE: "0"
+    steps:
+      - name: Check out ohos-workload
+        env:
+          WORKLOAD_SOURCE: ${{ inputs.workload_source }}
+        run: |
+          set -eux
+          rm -rf "$GITHUB_WORKSPACE/ohos-workload"
+          git clone --no-hardlinks --local "$WORKLOAD_SOURCE" "$GITHUB_WORKSPACE/ohos-workload"
+
+      - name: Show the toolchain
+        run: |
+          command -v dotnet
+          dotnet --version
+
+      - name: Run the MSBuild build/test gate
+        run: sh ohos-workload/test/msbuild-gate/run-gate.sh
