@@ -8,7 +8,7 @@ on:
         required: false
         default: ''
       runtime_ref:
-        # The .NET 11 OpenHarmony stack builds against the rc.3 runtime line.
+        # The .NET 11 OpenHarmony stack builds against the GA 11.0.0 runtime line.
         # runtime/feature/openharmony tracks .NET 12 and cannot feed the .NET 11
         # aspnetcore/sdk checkouts.
         description: 'runtime-ohos branch/tag to build (11.0 stack: release/ohos-rc3)'
@@ -27,9 +27,13 @@ on:
         required: true
         default: 'openharmony-arm64'
       upload_release:
-        description: Upload artifacts to the three -ohos GitHub releases (needs OHOS_RELEASE_TOKEN)
+        description: Upload artifacts to the three -openharmony GitHub releases (needs OHOS_RELEASE_TOKEN)
         type: boolean
         default: false
+      sdk_release_tag:
+        description: sdk-ohos release for the SDK redist (empty = v<SDK_VERSION>-openharmony; use -rN to keep an existing release)
+        required: false
+        default: ''
       crossgen2_version:
         description: Stock crossgen2 version for R2R CoreLib (empty uses versions.env)
         required: false
@@ -70,6 +74,10 @@ on:
         description: Print the derived AOT mirror tag/assets without publishing
         type: boolean
         default: false
+      aot_asset_suffix:
+        description: 'Suffix for mirrored AOT asset names (e.g. -rtm; empty keeps the standard names)'
+        required: false
+        default: ''
       aspnetcore_prerelease_iteration:
         description: Override aspnetcore PreReleaseVersionIteration in the CI checkout (empty keeps the branch value)
         required: false
@@ -445,6 +453,8 @@ jobs:
       - name: Install host linux-x64 runtime packs into SDK packs dir
         run: |
           set -euo pipefail
+          # shellcheck source=../../eng/ohos-install/versions.env
+          . sdk/eng/ohos-install/versions.env
           # SDK's FrameworkReference resolution finds host runtime packs under
           # the SDK packs root (.dotnet/packs), not ~/.nuget. Install the
           # linux-x64 runtime pack there so in-build tools (crossgen2/ILCompiler
@@ -471,7 +481,8 @@ jobs:
                 src="https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet11/nuget/v3/flat2/$id/$v/$id.$v.nupkg"
                 sha="$HOST_PACK_DNCENG_DOTNET11_SHA256" ;;
               *)
-                src="https://github.com/${GH_USER}/runtime-ohos/releases/download/v${REFERENCE_RUNTIME_PACK_VERSION}-ohos/$id.$v.nupkg" ;;
+                src="https://github.com/${GH_USER}/runtime-ohos/releases/download/v${REFERENCE_RUNTIME_PACK_VERSION}-openharmony/$id.$v.nupkg"
+                sha="$(host_pack_sha256 "$id" "$v")" ;;
             esac
             mkdir -p "$d" "$HOSTFEED/$id/$v"
             bash sdk/eng/ohos-install/build/build-ohos-all.sh --fetch-verified "$src" "$RUNNER_TEMP/hostpack.nupkg" "$sha" \
@@ -540,10 +551,37 @@ jobs:
             --install-dir "$GITHUB_WORKSPACE/sdk/.dotnet" --no-path
           # ILLink.Tasks (built in-tree) runs with rollForward=Major against
           # Microsoft.NETCore.App at VERSION_BAND; no matching release exists yet,
-          # so alias the SDK runtime (local runs do the same).
-          cp -r "$GITHUB_WORKSPACE/runtime/.dotnet/shared/Microsoft.NETCore.App/$BOOTSTRAP_RUNTIME_VERSION" \
-            "$GITHUB_WORKSPACE/runtime/.dotnet/shared/Microsoft.NETCore.App/$VERSION_BAND"
+          # so alias the SDK runtime (local runs do the same). For a pre-release
+          # patch (11.0.2 before its SDK ships), also alias it to RT_VERSION so
+          # the in-tree ILLink tool can run; the official patch runtime
+          # supersedes the alias once installed.
+          for v in "$VERSION_BAND" "$RT_VERSION"; do
+            [ -d "$GITHUB_WORKSPACE/runtime/.dotnet/shared/Microsoft.NETCore.App/$v" ] || \
+              cp -r "$GITHUB_WORKSPACE/runtime/.dotnet/shared/Microsoft.NETCore.App/$BOOTSTRAP_RUNTIME_VERSION" \
+                "$GITHUB_WORKSPACE/runtime/.dotnet/shared/Microsoft.NETCore.App/$v"
+          done
+          # ILLink.Tasks is executed by the dotnet on PATH (the runner's system
+          # SDK), not the repo SDK; alias the system VERSION_BAND runtime to
+          # RT_VERSION for the same pre-release case.
+          SYSTEM_DOTNET="$(dirname "$(command -v dotnet)")"
+          SYSTEM_SRC="$SYSTEM_DOTNET/shared/Microsoft.NETCore.App/$VERSION_BAND"
+          SYSTEM_DST="$SYSTEM_DOTNET/shared/Microsoft.NETCore.App/$RT_VERSION"
+          if [ -d "$SYSTEM_SRC" ] && [ ! -d "$SYSTEM_DST" ]; then
+            sudo mkdir -p "$SYSTEM_DST"
+            sudo cp -r "$SYSTEM_SRC/." "$SYSTEM_DST/"
+          fi
           "$GITHUB_WORKSPACE/runtime/.dotnet/dotnet" --list-runtimes
+          dotnet --list-runtimes
+
+      - name: "Preflight: build tooling runtime for the requested patch"
+        run: |
+          set -euo pipefail
+          if dotnet --list-runtimes 2>/dev/null | grep -q "Microsoft.NETCore.App $RT_VERSION "; then
+            echo "Microsoft.NETCore.App $RT_VERSION is available for ILLink.Tasks"
+            exit 0
+          fi
+          echo "::error title=build tooling runtime missing::Microsoft.NETCore.App $RT_VERSION is not installed; the in-tree ILLink.Tasks tool requests it and the build would fail with MSB6006/exit 150. This is expected before the official $RT_VERSION .NET release. After the release, update BOOTSTRAP_SDK_VERSION/BOOTSTRAP_RUNTIME_VERSION and the host-pack pins in sdk/eng/ohos-install/versions.env, then re-dispatch."
+          exit 1
 
       - name: Install fork Ref pack (has CompositeMLKem etc.)
         run: |
@@ -553,7 +591,7 @@ jobs:
           d="$PKROOT/$REFERENCE_RUNTIME_PACK_VERSION"
           if [ ! -f "$d/data/FrameworkList.xml" ]; then
             mkdir -p "$d"
-            ref_url="https://github.com/${GH_USER}/runtime-ohos/releases/download/v${REFERENCE_RUNTIME_PACK_VERSION}-ohos/Microsoft.NETCore.App.Ref.${REFERENCE_RUNTIME_PACK_VERSION}.nupkg"
+            ref_url="https://github.com/${GH_USER}/runtime-ohos/releases/download/v${REFERENCE_RUNTIME_PACK_VERSION}-openharmony/Microsoft.NETCore.App.Ref.${REFERENCE_RUNTIME_PACK_VERSION}.nupkg"
             bash sdk/eng/ohos-install/build/build-ohos-all.sh --fetch-verified \
               "$ref_url" /tmp/ref.nupkg "${REF_PACK_SHA256:-}" \
               || { echo "ERROR: fork Ref pack failed sha256 verification"; exit 1; }
@@ -661,12 +699,34 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      - name: Emit the dev snapshot pin
+        if: ${{ !cancelled() && !inputs.skip_sdk }}
+        run: |
+          set -euo pipefail
+          sdk_tar=$(ls sdk/artifacts/packages/Release/Shipping/dotnet-sdk-*-openharmony-arm64.tar.gz | head -1)
+          [ -n "$sdk_tar" ] || { echo "::error::SDK tarball missing"; exit 1; }
+          sdk_version=$(basename "$sdk_tar" | sed 's/dotnet-sdk-//; s/-openharmony-arm64\.tar\.gz//')
+          tag="v${sdk_version}-openharmony-dev.$(date +%Y%m%d)"
+          sha=$(sha256sum "$sdk_tar" | cut -d' ' -f1)
+          {
+            echo "### Dev snapshot pin"
+            echo ""
+            echo "Tag: \`$tag\`"
+            echo "SDK tarball: \`$(basename "$sdk_tar")\`"
+            echo "SHA256: \`$sha\`"
+            echo ""
+            echo "After publishing the dev snapshot, run:"
+            echo ""
+            echo "\`sh eng/ohos-install/update-dev-snapshot.sh $tag $(basename "$sdk_tar")\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Publish AOT mirror
         if: inputs.publish_aot_mirror
         env:
           GH_TOKEN: ${{ secrets.OHOS_RELEASE_TOKEN }}
           AOT_MIRROR_TAG: ${{ inputs.aot_mirror_tag }}
           AOT_MIRROR_DRY_RUN: ${{ inputs.aot_mirror_dry_run }}
+          AOT_ASSET_SUFFIX: ${{ inputs.aot_asset_suffix }}
         run: |
           set -euo pipefail
           ship=runtime/artifacts/packages/Release/Shipping
@@ -681,21 +741,54 @@ jobs:
           esac
           rm -rf aot-release
           mkdir -p aot-release
-          find "$ship" -maxdepth 1 -name "Microsoft.NETCore.App.Runtime.NativeAOT.openharmony-arm64.$RT_VERSION*.nupkg" ! -name '*symbols*' -exec cp {} aot-release/ \;
-          find "$ship" -maxdepth 1 -name "runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler.$RT_VERSION*.nupkg" ! -name '*symbols*' -exec cp {} aot-release/ \;
+          suffix="${AOT_ASSET_SUFFIX:-}"
+          copy_nupkg() { # <src>... -> aot-release/<name><suffix>.nupkg (symbols skipped)
+            for src in "$@"; do
+              [ -f "$src" ] || continue
+              base="$(basename "$src")"
+              case "$base" in *symbols*) continue ;; esac
+              cp "$src" "aot-release/${base%.nupkg}${suffix}.nupkg"
+            done
+          }
+          copy_nupkg "$ship"/Microsoft.NETCore.App.Runtime.NativeAOT.openharmony-arm64."$RT_VERSION"*.nupkg
+          copy_nupkg "$ship"/runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler."$RT_VERSION"*.nupkg
           # The host ilc is built for the runner's RID (linux-x64 on CI).
-          # build-ohos-all.sh rebuilds it from the target ilc and verifies
+          # build-ohos-all.sh rewrites it from the target ilc and verifies
           # tools/ilc, so desktop cross-publish does not need the stock
           # nuget.org host compiler.
           host_rid="linux-$(uname -m | sed 's/x86_64/x64/; s/aarch64/arm64/')"
-          find "$ship" -maxdepth 1 -name "runtime.$host_rid.Microsoft.DotNet.ILCompiler.$RT_VERSION*.nupkg" ! -name '*symbols*' -exec cp {} aot-release/ \;
+          copy_nupkg "$ship"/runtime."$host_rid".Microsoft.DotNet.ILCompiler."$RT_VERSION"*.nupkg
           # The host ILCompiler pack is built by nativeaot-packages.proj when
           # BuildHostTools=true; it carries the fork's BuildIntegration targets
           # (openharmony RID mapping, lld, Net.Security skip), so publish it
           # instead of repacking the stock nuget.org package.
           host_pack="$ship/Microsoft.DotNet.ILCompiler.$RT_VERSION.nupkg"
           [ -f "$host_pack" ] || { echo "::error::host ILCompiler pack missing: $host_pack"; exit 1; }
-          cp "$host_pack" aot-release/
+          cp "$host_pack" "aot-release/Microsoft.DotNet.ILCompiler.${RT_VERSION}${suffix}.nupkg"
+          # The AOT line's pin set includes ILLink.Tasks (shared with the base
+          # line); keep it in the mirror instead of deleting it on republish.
+          # The SDK restore leaves the package in the NuGet cache.
+          illink_version=$(sed -n 's/.*<MicrosoftNETILLinkTasksPackageVersion>\([^<]*\)<.*/\1/p' sdk/eng/Version.Details.props | head -1)
+          [ -n "$illink_version" ] || { echo "::error::ILLink.Tasks version missing from sdk/eng/Version.Details.props"; exit 1; }
+          illink_asset="Microsoft.NET.ILLink.Tasks.$illink_version.nupkg"
+          illink_src=""
+          for root in "${NUGET_PACKAGES:-}" "$HOME/.nuget/packages" \
+                      "$GITHUB_WORKSPACE/sdk/artifacts" "$GITHUB_WORKSPACE/runtime/artifacts"; do
+            [ -n "$root" ] && [ -d "$root" ] || continue
+            candidate=$(find "$root" -type f -path "*/microsoft.net.illink.tasks/$illink_version/*.nupkg" 2>/dev/null | head -1)
+            if [ -n "$candidate" ]; then illink_src="$candidate"; break; fi
+          done
+          if [ -z "$illink_src" ]; then
+            # The SDK restore may use a private/folder feed; the ILLink asset is
+            # also mirrored on the servicing AOT release. Reuse it rather than
+            # failing the mirror refresh.
+            mkdir -p "$RUNNER_TEMP/illink"
+            gh release download aot-packs-11.0.1 --repo "${{ github.repository_owner }}/sdk-ohos" \
+              --pattern "$illink_asset" --dir "$RUNNER_TEMP/illink" --clobber
+            illink_src="$RUNNER_TEMP/illink/$illink_asset"
+          fi
+          [ -f "$illink_src" ] || { echo "::error::ILLink.Tasks package missing: $illink_asset"; exit 1; }
+          cp "$illink_src" "aot-release/$illink_asset"
           n=$(ls -1 aot-release/*.nupkg 2>/dev/null | wc -l)
           [ "$n" -gt 0 ] || { echo "::error::no AOT nupkgs matched version $RT_VERSION"; exit 1; }
           (cd aot-release && sha256sum *.nupkg > SHA256SUMS)
@@ -716,50 +809,82 @@ jobs:
               --notes "NativeAOT runtime pack and ILCompiler for .NET $RT_VERSION (openharmony-arm64), built by ohos-full-build run ${{ github.run_id }}."
           gh release upload "$tag" --repo "${{ github.repository_owner }}/sdk-ohos" aot-release/*.nupkg aot-release/SHA256SUMS --clobber
 
-      - name: Publish to -ohos releases
+      - name: Publish the runtime, aspnetcore and sdk releases
         if: inputs.upload_release
         env:
           GH_TOKEN: ${{ secrets.OHOS_RELEASE_TOKEN }}
+          SDK_RELEASE_TAG_INPUT: ${{ inputs.sdk_release_tag }}
         run: |
           set -euo pipefail
           RT_VERSION=$(ls runtime/artifacts/packages/Release/Shipping/Microsoft.NETCore.App.Ref.*.nupkg | grep -vE 'symbols|\.dev\.' | sed 's/.*Ref\.//; s/\.nupkg//' | sort -u | tail -1)
-          SDK_TAR=$(ls sdk/artifacts/packages/Release/Shipping/dotnet-sdk-*-openharmony-arm64.tar.gz | head -1)
-          SDK_VERSION=$(basename "$SDK_TAR" | sed 's/dotnet-sdk-//; s/-openharmony-arm64\.tar\.gz//')
-          echo "Publishing runtime/aspnetcore at $RT_VERSION, sdk redist at $SDK_VERSION"
+          # The SDK packaging stage is optional (skip_sdk=true); without a
+          # tarball this step still publishes runtime/aspnetcore.
+          SDK_TAR="$(ls sdk/artifacts/packages/Release/Shipping/dotnet-sdk-*-openharmony-arm64.tar.gz 2>/dev/null | head -1 || true)"
+          SDK_VERSION=""
+          if [ -n "$SDK_TAR" ]; then
+              SDK_VERSION="$(basename "$SDK_TAR" | sed 's/dotnet-sdk-//; s/-openharmony-arm64\.tar\.gz//')"
+              echo "Publishing runtime/aspnetcore at $RT_VERSION, sdk redist at $SDK_VERSION"
+          else
+              echo "Publishing runtime/aspnetcore at $RT_VERSION (no SDK tarball: skip_sdk run)"
+          fi
           gh auth status
           # Publish SHA256SUMS next to the assets (C2/C6 follow-up): installers
           # verify against the sibling SHA256SUMS from the same release.
           write_sums() { # <dir>
-            local dir="$1"
-            (cd "$dir" && find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 -r sha256sum) > "$dir/SHA256SUMS"
-            echo "SHA256SUMS: $dir ($(wc -l < "$dir/SHA256SUMS") files)"
+              local dir="$1"
+              (cd "$dir" && find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 -r sha256sum) > "$dir/SHA256SUMS"
+              echo "SHA256SUMS: $dir ($(wc -l < "$dir/SHA256SUMS") files)"
           }
           write_sums runtime/artifacts/packages/Release/Shipping
           write_sums aspnetcore/artifacts/packages/Release/Shipping
-          # Device-side selfsign: checked-in signed Go binary (see
-          # eng/ohos-install/selfsign-go/README.md). Ship it with the SDK and
-          # fail closed when the checked-in asset and the installer pin drift.
-          if [ -d sdk/artifacts/packages/Release/Shipping ]; then
-            cp -f sdk/eng/ohos-install/selfsign-ohos-arm64 \
-              sdk/artifacts/packages/Release/Shipping/selfsign-ohos-arm64
-            chmod 0755 sdk/artifacts/packages/Release/Shipping/selfsign-ohos-arm64
-            want_selfsign="$(sed -n 's/.*SELFSIGN_SHA256:=\([0-9a-f]*\).*/\1/p' sdk/eng/ohos-install/versions.env | head -1)"
-            got_selfsign="$(sha256sum sdk/artifacts/packages/Release/Shipping/selfsign-ohos-arm64 | cut -d' ' -f1)"
-            [ -n "$want_selfsign" ] && [ "$want_selfsign" = "$got_selfsign" ] || {
-              echo "::error::selfsign-ohos-arm64 sha256 ($got_selfsign) != SELFSIGN_SHA256 ($want_selfsign); update versions.env when replacing the binary"
-              exit 1
-            }
+          if [ -n "$SDK_TAR" ] && [ -d sdk/artifacts/packages/Release/Shipping ]; then
+              # Device-side selfsign: checked-in signed Go binary (see
+              # eng/ohos-install/selfsign-go/README.md). Ship it with the SDK and
+              # fail closed when the checked-in asset and the installer pin drift.
+              cp -f sdk/eng/ohos-install/selfsign-ohos-arm64 \
+                  sdk/artifacts/packages/Release/Shipping/selfsign-ohos-arm64
+              chmod 0755 sdk/artifacts/packages/Release/Shipping/selfsign-ohos-arm64
+              want_selfsign="$(sed -n 's/.*SELFSIGN_SHA256:=\([0-9a-f]*\).*/\1/p' sdk/eng/ohos-install/versions.env | head -1)"
+              got_selfsign="$(sha256sum sdk/artifacts/packages/Release/Shipping/selfsign-ohos-arm64 | cut -d' ' -f1)"
+              [ -n "$want_selfsign" ] && [ "$want_selfsign" = "$got_selfsign" ] || {
+                  echo "::error::selfsign-ohos-arm64 sha256 ($got_selfsign) != SELFSIGN_SHA256 ($want_selfsign); update versions.env when replacing the binary"
+                  exit 1
+              }
+              write_sums sdk/artifacts/packages/Release/Shipping
           fi
-          write_sums sdk/artifacts/packages/Release/Shipping
-          gh release create "v$RT_VERSION-ohos" --repo "${{ github.repository_owner }}/runtime-ohos" \
-            --notes "CI build (workflow_dispatch $BUILDID)" || true
-          gh release upload "v$RT_VERSION-ohos" --repo "${{ github.repository_owner }}/runtime-ohos" --clobber \
-            runtime/artifacts/packages/Release/Shipping/* || true
-          gh release create "v$RT_VERSION-ohos" --repo "${{ github.repository_owner }}/aspnetcore-ohos" \
-            --notes "CI build (workflow_dispatch $BUILDID)" || true
-          gh release upload "v$RT_VERSION-ohos" --repo "${{ github.repository_owner }}/aspnetcore-ohos" --clobber \
-            aspnetcore/artifacts/packages/Release/Shipping/* || true
-          gh release create "v$SDK_VERSION-ohos" --repo "${{ github.repository_owner }}/sdk-ohos" \
-            --notes "CI build (workflow_dispatch $BUILDID)" || true
-          gh release upload "v$SDK_VERSION-ohos" --repo "${{ github.repository_owner }}/sdk-ohos" --clobber \
-            sdk/artifacts/packages/Release/Shipping/* || true
+          gh release create "v$RT_VERSION-openharmony" --repo "${{ github.repository_owner }}/runtime-ohos" \
+              --notes "CI build (workflow_dispatch $BUILDID)" || true
+          gh release upload "v$RT_VERSION-openharmony" --repo "${{ github.repository_owner }}/runtime-ohos" --clobber \
+              runtime/artifacts/packages/Release/Shipping/* || true
+          gh release create "v$RT_VERSION-openharmony" --repo "${{ github.repository_owner }}/aspnetcore-ohos" \
+              --notes "CI build (workflow_dispatch $BUILDID)" || true
+          gh release upload "v$RT_VERSION-openharmony" --repo "${{ github.repository_owner }}/aspnetcore-ohos" --clobber \
+              aspnetcore/artifacts/packages/Release/Shipping/* || true
+          if [ -n "$SDK_TAR" ]; then
+              # Upstream pairs 11.0.2 with SDK 11.0.102 (release/11.0.1xx).
+              # A 12.x or 11.0.101 tarball means sdk_ref points at the wrong
+              # branch (prep/11.0.2 is the 12.0 tooling line), so fail closed.
+              bash sdk/eng/ohos-install/check-sdk-release-version.sh "$RT_VERSION" "$SDK_VERSION" \
+                  || { echo "::error::SDK redist version '$SDK_VERSION' does not match the upstream pairing for $RT_VERSION; check sdk_ref (11.0.2 needs release/ohos-11.0.102, not prep/11.0.2)"; exit 1; }
+              # The SDK band (11.0.100) is shared by patch releases, so the plain
+              # v<SDK_VERSION>-openharmony tag may already be a published GA/servicing
+              # release. Never overwrite an existing dotnet-sdk-* asset: a new SDK
+              # redist uses an -rN release (v11.0.100-openharmony-r4) via the input.
+              SDK_RELEASE_TAG="${SDK_RELEASE_TAG_INPUT:-v$SDK_VERSION-openharmony}"
+              echo "Publishing the sdk redist to $SDK_RELEASE_TAG"
+              existing_sdk=0
+              if gh release view "$SDK_RELEASE_TAG" --repo "${{ github.repository_owner }}/sdk-ohos" >/dev/null 2>&1; then
+                  existing_sdk="$(gh release view "$SDK_RELEASE_TAG" --repo "${{ github.repository_owner }}/sdk-ohos" \
+                      --json assets --jq '.assets[].name' | grep -c '^dotnet-sdk-' || true)"
+              fi
+              if [ "${existing_sdk:-0}" -gt 0 ]; then
+                  echo "::error::sdk-ohos release $SDK_RELEASE_TAG already contains a dotnet-sdk-* asset; pass sdk_release_tag=v$SDK_VERSION-openharmony-rN for a new SDK redist instead of overwriting a published release"
+                  exit 1
+              fi
+              gh release create "$SDK_RELEASE_TAG" --repo "${{ github.repository_owner }}/sdk-ohos" \
+                  --notes "CI build (workflow_dispatch $BUILDID)" || true
+              gh release upload "$SDK_RELEASE_TAG" --repo "${{ github.repository_owner }}/sdk-ohos" --clobber \
+                  sdk/artifacts/packages/Release/Shipping/* || true
+          else
+              echo "No SDK redist in this run; runtime/aspnetcore releases published only"
+          fi
