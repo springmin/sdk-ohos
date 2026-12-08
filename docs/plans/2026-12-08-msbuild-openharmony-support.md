@@ -93,10 +93,12 @@ the device, not for the engine's runtime behavior.
   runnable `ohos-hello.dll`; `OperatingSystem.IsOSPlatform("openharmony")` and
   `("Linux")` are both true on device.
 - `dotnet test` works through Microsoft.Testing.Platform: xUnit v3 + MTP
-  (`global.json` `"test": { "runner": "Microsoft.Testing.Platform" }`), the
-  generated apphost signed with `dotnet selfsign`, and
-  `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`; a `net11.0` test project passed
-  1/1 on device in 933 ms.
+  (`global.json` `"test": { "runner": "Microsoft.Testing.Platform" }`),
+  `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`, and a signed apphost. The
+  workload's `AutoImport.props` now signs plain-TFM apphosts on an
+  `openharmony-arm64` host (`OpenHarmonySignAppHost`), and
+  `ohos-workload/scripts/run-ohos-tests.sh` wraps build/sign/test for CI; a
+  `net11.0` test project passed 1/1 on device in 851 ms.
 
 ## Gaps and porting work
 
@@ -143,10 +145,11 @@ MSBuild's Unix branches would be false on device. The minimal fixes:
    (`/data/service/el2/.../Docs/.dotnet/dotnet`), which is inaccessible;
    `DOTNET_ROOT`/`DOTNET_HOST_PATH` are ignored. Use MTP instead (verified):
    xUnit v3 + `Microsoft.Testing.Platform`, set the `global.json` test runner,
-   sign the generated apphost with `dotnet selfsign` (the workload signs only
-   `net*-openharmony*` apphosts), and set
-   `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`. A follow-up could teach the
-   workload/test SDK to sign test apphosts automatically.
+   and set `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`. Apphost signing is
+   handled by the workload's `OpenHarmonySignAppHost` target for plain-TFM
+   projects on the OHOS host (next Sdk pack; `dotnet selfsign` remains the
+   manual fallback) and by `scripts/run-ohos-tests.sh` in CI. A follow-up
+   could make the VSTest testhost honor `DOTNET_ROOT` for VSTest projects.
 4. `dotnet watch` (FileSystemWatcher/inotify) on device.
 
 ## Recommendation
