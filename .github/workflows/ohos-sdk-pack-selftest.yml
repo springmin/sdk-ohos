@@ -29,7 +29,7 @@ on:
       buildid:
         description: "OfficialBuildId"
         required: true
-        default: "20261208.900"
+        default: "20261208.2"
 
 permissions:
   contents: read
