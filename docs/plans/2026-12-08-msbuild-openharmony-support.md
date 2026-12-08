@@ -88,6 +88,11 @@ the device, not for the engine's runtime behavior.
   `openharmony-arm64`, with the portable RID graph and apphost-less output.
 - The device matrix exercises the published runtime, Kestrel/ASP.NET Core,
   HTTP/3 and `/exec`.
+- The generated Sdk pack 1.0.4 (from the patched 1.0.3 source) auto-signs a
+  plain `net11.0` test apphost on the device; `dotnet test` (MTP) passed 2/2
+  without manual `dotnet selfsign`.
+- The MAUI OpenHarmony slice builds with SDK 11.0.102 + the workload packs
+  (`verify-slice.sh --slice-tfm`: OK).
 - A device-side `dotnet build` now passes: SDK 11.0.100 + workload 1.0.6,
   `net11.0-openharmony26.0`/`openharmony-arm64`, 0 warnings, 5.4 s, produced a
   runnable `ohos-hello.dll`; `OperatingSystem.IsOSPlatform("openharmony")` and
