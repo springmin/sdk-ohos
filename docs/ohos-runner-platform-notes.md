@@ -219,7 +219,19 @@ exec "$DOTNET_ROOT/dotnet" "$DIR/Runner.Listener.dll" "$@"
 ```
 
 The managed build is ~14 MB versus ~90 MB self-contained. It reports
-`2.338.2` and has run the MSBuild gate end-to-end (run `48098906763`).
+`2.338.2` and has run the MSBuild gate end-to-end (run `48098906763`);
+`~/.dotnet` must be on `PATH` so workflow steps can call `dotnet`.
+
+Start it detached (there is no systemd on the host):
+
+```bash
+cd /storage/Users/currentUser/actions-runner-fd
+rm -f .supervisor.lock
+setsid ./supervise.sh >> _diag/supervisor.log 2>&1 < /dev/null &
+```
+
+`supervise.sh` restarts the listener after a crash; it does not survive a
+host reboot, so re-run the block above after booting the device.
 
 `queue-watchdog.sh` (host-side, started once per boot) automates this: every
 `INTERVAL` seconds it looks for queued runs older than `STALE` while the
