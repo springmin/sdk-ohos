@@ -1,7 +1,7 @@
 #!/bin/sh
 # Offline contract test for check-sdk-release-version.sh.
 set -eu
-W="$(cd "$(dirname "$0")/../.." && pwd)"
+W="$(cd "$(dirname "$0")/../../.." && pwd)"
 SCRIPT="$W/eng/ohos-install/check-sdk-release-version.sh"
 fail=0
 
