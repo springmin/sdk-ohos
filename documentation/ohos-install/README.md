@@ -1,4 +1,8 @@
 # .NET for OpenHarmony — 安装指南
+> **Release tag convention (11.0.2+):** new releases use `v<version>-openharmony`
+> (for example `v11.0.2-openharmony`). The `-ohos` tags below are historical
+> RC/11.0.1 assets and are not used for new releases.
+
 
 在 OpenHarmony 设备上安装 .NET SDK / Runtime（含 ASP.NET Core），自动完成
 OpenHarmony 特有的代码签名。
