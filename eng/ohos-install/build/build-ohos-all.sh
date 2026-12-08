@@ -180,13 +180,21 @@ mkdir -p "$FEED" "$ASSETS" "$WORK"
 # ---- 0. environment checks --------------------------------------------------
 stage0() {
   info "Stage 0: environment"
-  [ -n "$OHOS_NDK_HOME" ] || die "OHOS_NDK_HOME not set"
-  for d in "$RUNTIME_REPO" "$SDK_REPO" "$ASCORE_REPO"; do
+  local repos="$RUNTIME_REPO $SDK_REPO"
+  if [ "$RUN_ASCORE" = 1 ]; then repos="$repos $ASCORE_REPO"; fi
+  for d in $repos; do
     [ -d "$d/.git" ] || [ -f "$d/.git" ] || die "repo missing: $d"  # .git file = git worktree
     git -C "$d" status --porcelain | grep -q . && { echo "warn: dirty tree in $d" | tee -a "$LOG"; }
   done
-  [ -f "$OPENSSL_DIR/lib/libcrypto.a" ] || die "OpenSSL missing at $OPENSSL_DIR (cross-compiled for $RID)"
-  [ -d "$ICU_DIR/lib" ] || die "ICU missing at $ICU_DIR"
+  # Stage 4 packages prebuilt runtime/aspnetcore packs and needs neither the
+  # cross toolchain nor their sources (--stage-only=4 --skip-*).
+  if [ "$RUN_RUNTIME" = 1 ] || [ "$RUN_ASCORE" = 1 ]; then
+    [ -n "$OHOS_NDK_HOME" ] || die "OHOS_NDK_HOME not set"
+    [ -f "$OPENSSL_DIR/lib/libcrypto.a" ] || die "OpenSSL missing at $OPENSSL_DIR (cross-compiled for $RID)"
+    [ -d "$ICU_DIR/lib" ] || die "ICU missing at $ICU_DIR"
+  else
+    info "stage 4-only: NDK/OpenSSL/ICU not required"
+  fi
   # confirm clean checkout of the latest upstream on each repo
   info "Repos ready: runtime=$(git -C "$RUNTIME_REPO" log --oneline -1 | cut -c1-40)"
 }
