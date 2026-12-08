@@ -123,6 +123,10 @@ jobs:
         env:
           RT_VERSION: ${{ inputs.rt_version }}
           BUILDID: ${{ inputs.buildid }}
+          # The pipe patcher is built by the sdk global.json SDK (rc.2) and
+          # must run on that same toolchain; the runtime .dotnet only has the
+          # rc.1 bootstrap runtime.
+          DOTNET: ${{ github.workspace }}/sdk/.dotnet/dotnet
         run: |
           set -euo pipefail
           assets="$(cat /tmp/assets-dir)"
