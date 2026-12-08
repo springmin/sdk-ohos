@@ -30,9 +30,13 @@ on:
         description: "OfficialBuildId"
         required: true
         default: "20261208.2"
+      publish_tag:
+        description: "Optional scratch release tag for the tarball (empty = no upload)"
+        required: false
+        default: ""
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   pack:
@@ -148,6 +152,22 @@ jobs:
             dotnet-sdk-11.0.102-openharmony-arm64.tar.gz) echo "SDK version pairing OK" ;;
             *) echo "::error::unexpected SDK tarball name: $(basename "$tb") (expected 11.0.102)"; exit 1 ;;
           esac
+
+      - name: Publish the tarball to a scratch release
+        if: inputs.publish_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.publish_tag }}
+        run: |
+          set -euo pipefail
+          tb="$(find sdk/artifacts -maxdepth 6 -name 'dotnet-sdk-11.0.102-openharmony-arm64.tar.gz' | head -1)"
+          [ -n "$tb" ] || { echo "no tarball"; exit 1; }
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "SDK 11.0.102 packaging selftest" \
+              --notes "Stage-4 packaging rehearsal; safe to delete." --prerelease
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "$tb" --clobber
+          echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$(basename "$tb")"
 
       - name: Upload the tarball and log
         if: always()
