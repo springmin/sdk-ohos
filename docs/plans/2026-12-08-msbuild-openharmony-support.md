@@ -87,7 +87,11 @@ the device, not for the engine's runtime behavior.
 - The SDK/workload resolves `net11.0-openharmony<api>` and
   `openharmony-arm64`, with the portable RID graph and apphost-less output.
 - The device matrix exercises the published runtime, Kestrel/ASP.NET Core,
-  HTTP/3 and `/exec`; it does not run a device-side `dotnet build`.
+  HTTP/3 and `/exec`.
+- A device-side `dotnet build` now passes: SDK 11.0.100 + workload 1.0.6,
+  `net11.0-openharmony26.0`/`openharmony-arm64`, 0 warnings, 5.4 s, produced a
+  runnable `ohos-hello.dll`; `OperatingSystem.IsOSPlatform("openharmony")` and
+  `("Linux")` are both true on device.
 
 ## Gaps and porting work
 
@@ -125,11 +129,16 @@ MSBuild's Unix branches would be false on device. The minimal fixes:
 
 ## Validation gaps
 
-1. Device-side `dotnet build` of a small project (not just published apps).
-2. MSBuild node reuse / MSBuild server on device (`System.IO.Pipes` over Unix
-   sockets); fallback `--disable-build-servers` / `-nodeReuse:false` if the
-   sandbox denies AF_UNIX bind.
-3. `dotnet test` / testhost on device.
+1. ~~Device-side `dotnet build`~~ — confirmed working (see above).
+2. MSBuild server/node reuse: the default build succeeded without `MSB4216`
+   or pipe errors; an explicit two-build server-reuse check is still worth
+   adding. Fallback remains `--disable-build-servers` / `-nodeReuse:false`.
+3. `dotnet test` / VSTest testhost on device fails: `DotnetTestHostManager`
+   resolves `dotnet` as `SpecialFolder.UserProfile/.dotnet/dotnet`
+   (`/data/service/el2/.../Docs/.dotnet/dotnet`), which is inaccessible;
+   `DOTNET_ROOT`/`DOTNET_HOST_PATH` are ignored. Options: use
+   `Microsoft.Testing.Platform` (xunit v3 / MTP mode, runs the test app
+   directly) or patch the test platform to honor `DOTNET_ROOT`.
 4. `dotnet watch` (FileSystemWatcher/inotify) on device.
 
 ## Recommendation
