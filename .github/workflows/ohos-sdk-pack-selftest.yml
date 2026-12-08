@@ -1,0 +1,133 @@
+name: ohos-sdk-pack-selftest
+
+# Stage-4-only packaging exercise for the 11.0.102 SDK branch.
+#
+# Builds the SDK redist from the 11.0.102 sources using the *published* 11.0.1
+# runtime/aspnetcore packs as the restore feed. This validates pack-sdk.sh, the
+# static crypto shim check, the MSBuild/Roslyn named-pipe patch, ELF signing and
+# the produced tarball name (dotnet-sdk-11.0.102-openharmony-arm64.tar.gz)
+# before the official 11.0.2 packages exist. Nothing is uploaded to a release.
+on:
+  workflow_dispatch:
+    inputs:
+      sdk_ref:
+        description: "sdk-ohos ref to package (11.0.1xx line)"
+        required: true
+        default: "release/ohos-11.0.102"
+      runtime_ref:
+        description: "runtime-ohos ref providing .dotnet/tooling"
+        required: true
+        default: "release/ohos-11.0.2"
+      rt_version:
+        description: "runtime/aspnetcore pack version used as the feed"
+        required: true
+        default: "11.0.1"
+      packs_tag:
+        description: "runtime-ohos release tag carrying the feed packs"
+        required: true
+        default: "v11.0.1-openharmony-r2"
+      buildid:
+        description: "OfficialBuildId"
+        required: true
+        default: "20261208.900"
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    name: SDK 11.0.102 stage-4 selftest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Check out sdk-ohos
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sdk_ref }}
+          path: sdk
+          persist-credentials: false
+
+      - name: Check out runtime-ohos (tooling + .dotnet)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/runtime-ohos
+          ref: ${{ inputs.runtime_ref }}
+          path: runtime
+          persist-credentials: false
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+          df -h /
+
+      - name: Install native prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang zlib1g-dev libssl-dev libicu-dev
+
+      - name: Install bootstrap SDKs
+        run: |
+          set -euo pipefail
+          . sdk/eng/ohos-install/versions.env
+          install="sdk/eng/ohos-install/vendor/dotnet-install.sh"
+          [ -f "$install" ] || { echo "missing $install"; exit 1; }
+          bash "$install" --version "$BOOTSTRAP_SDK_VERSION" \
+            --install-dir "$PWD/runtime/.dotnet" --no-path
+          SDK_GLOBAL="$(python3 -c "import json;print(json.load(open('sdk/global.json'))['sdk']['version'])")"
+          echo "sdk global.json: $SDK_GLOBAL"
+          bash "$install" --version "$SDK_GLOBAL" \
+            --install-dir "$PWD/sdk/.dotnet" --no-path
+          "$PWD/runtime/.dotnet/dotnet" --version
+          "$PWD/sdk/.dotnet/dotnet" --version
+
+      - name: Seed the feed with the published 11.0.1 packs
+        env:
+          RT: ${{ inputs.rt_version }}
+          PACKS_TAG: ${{ inputs.packs_tag }}
+        run: |
+          set -euo pipefail
+          feed="$PWD/sdk/eng/ohos-install/build/.work/feed"
+          mkdir -p "$feed"
+          base="https://github.com/${{ github.repository_owner }}/runtime-ohos/releases/download/$PACKS_TAG"
+          for asset in \
+              "Microsoft.NETCore.App.Host.openharmony-arm64.$RT.nupkg" \
+              "Microsoft.NETCore.App.Runtime.openharmony-arm64.$RT.nupkg" \
+              "Microsoft.NETCore.App.Ref.$RT.nupkg" \
+              "Microsoft.AspNetCore.App.Runtime.openharmony-arm64.$RT.nupkg"; do
+            echo "fetching $asset"
+            curl -fsSL --retry 3 "$base/$asset" -o "$feed/$asset"
+          done
+          ls -l "$feed"
+
+      - name: Build the SDK redist (stage 4 only)
+        env:
+          RT_VERSION: ${{ inputs.rt_version }}
+          BUILDID: ${{ inputs.buildid }}
+        run: |
+          set -euo pipefail
+          cd sdk
+          RUNTIME_REPO="$PWD/../runtime" bash eng/ohos-install/build/build-ohos-all.sh \
+            --stage-only=4 --skip-runtime --skip-aspnetcore \
+            --arch=arm64 --rid=openharmony-arm64 --buildid="$BUILDID"
+
+      - name: Assert the 11.0.102 tarball
+        run: |
+          set -euo pipefail
+          tb="$(find sdk/artifacts -maxdepth 6 -name 'dotnet-sdk-*-openharmony-arm64.tar.gz' | head -1)"
+          [ -n "$tb" ] || { echo "::error::no SDK tarball produced"; exit 1; }
+          echo "tarball: $tb"
+          case "$(basename "$tb")" in
+            dotnet-sdk-11.0.102-openharmony-arm64.tar.gz) echo "SDK version pairing OK" ;;
+            *) echo "::error::unexpected SDK tarball name: $(basename "$tb") (expected 11.0.102)"; exit 1 ;;
+          esac
+
+      - name: Upload the tarball and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdk-11.0.102-selftest
+          path: |
+            sdk/artifacts/**/dotnet-sdk-*-openharmony-arm64.tar.gz
+            sdk/eng/ohos-install/build/.work/build.log
+          if-no-files-found: warn
