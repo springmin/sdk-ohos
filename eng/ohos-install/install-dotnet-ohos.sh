@@ -89,13 +89,13 @@ fi
 # "sdk"/"runtime" resolve through this table; asset names derive from the
 # version pins in versions.env.
 RELEASES="
-  sdk|sdk-ohos|v${SDK_VERSION}-ohos|dotnet-sdk-${SDK_VERSION}-${RID}.tar.gz
-  runtime|runtime-ohos|v${RT_VERSION}-ohos|dotnet-runtime-${RT_VERSION}-${RID}.tar.gz
+  sdk|sdk-ohos|${SDK_RELEASE_TAG:-v${SDK_VERSION}-openharmony}|dotnet-sdk-${SDK_VERSION}-${RID}.tar.gz
+  runtime|runtime-ohos|${RUNTIME_RELEASE_TAG:-v${RT_VERSION}-openharmony}|dotnet-runtime-${RT_VERSION}-${RID}.tar.gz
 "
 # aspnetcore runtime is embedded in the SDK since 2026-08-26; kept here for
 # standalone runtime installs that also want ASP.NET Core.
 ASPNETCORE_REPO="aspnetcore-ohos"
-ASPNETCORE_TAG="v${RT_VERSION}-ohos"
+ASPNETCORE_TAG="${RUNTIME_RELEASE_TAG:-v${RT_VERSION}-openharmony}"
 ASPNETCORE_FILE="aspnetcore-runtime-${RT_VERSION}-${RID}.tar.gz"
 
 INSTALL_DIR="${INSTALL_DIR:-${HOME}/.dotnet}"
@@ -117,6 +117,9 @@ ALLOW_MISSING_WORKLOAD="${ALLOW_MISSING_WORKLOAD:-0}"
 
 info() { printf '==> %s\n' "$*"; }
 die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+
+# Post-install steps (C++ runtime, hostpolicy, profile) live in one place.
+. "$SCRIPT_DIR/postinstall.sh"
 
 # ------------------------------------------------------------- temp cleanup
 # Temp dirs (the downloaded SDK/runtime tarball, the extracted workload bundle)
@@ -428,13 +431,13 @@ resolve_choice() { # "sdk"|"runtime"|local path|url
     arg="$1"
     case "$arg" in
         sdk)
-            repo="sdk-ohos"; tag="v${SDK_VERSION}-ohos"; file="dotnet-sdk-${SDK_VERSION}-${RID}.tar.gz"
+            repo="sdk-ohos"; tag="${SDK_RELEASE_TAG:-v${SDK_VERSION}-openharmony}"; file="dotnet-sdk-${SDK_VERSION}-${RID}.tar.gz"
             RESOLVED_FILE="$file"
             RESOLVED_URL="https://github.com/${GH_USER}/${repo}/releases/download/${tag}/${file}"
             RESOLVED_ANCHOR="$(anchored_asset_sha256 "$file")"
             ;;
         runtime)
-            repo="runtime-ohos"; tag="v${RT_VERSION}-ohos"; file="dotnet-runtime-${RT_VERSION}-${RID}.tar.gz"
+            repo="runtime-ohos"; tag="${RUNTIME_RELEASE_TAG:-v${RT_VERSION}-openharmony}"; file="dotnet-runtime-${RT_VERSION}-${RID}.tar.gz"
             RESOLVED_FILE="$file"
             RESOLVED_URL="https://github.com/${GH_USER}/${repo}/releases/download/${tag}/${file}"
             RESOLVED_ANCHOR="$(anchored_asset_sha256 "$file")"
@@ -512,7 +515,11 @@ install_tarball() {
 # leave selfsign absent and binary-sign-tool is used instead.
 # The selfsign asset lives in the sdk-ohos release, same tag as the SDK.
 SDK_TAG="$(printf '%s\n' "$RELEASES" | sed -n 's/^ *sdk|sdk-ohos|\([^|]*\)|.*/\1/p' | head -n 1)"
-SELFSIGN_URL="https://github.com/${GH_USER}/sdk-ohos/releases/download/${SDK_TAG}/${SELFSIGN_ASSET}"
+SELFSIGN_URL="${SELFSIGN_URL:-https://github.com/${GH_USER}/sdk-ohos/releases/download/${SDK_TAG}/${SELFSIGN_ASSET}}"
+if [ -x "${INSTALL_DIR}/selfsign" ] && [ -z "${SELFSIGN_URL_FORCE:-}" ]; then
+    info "using the selfsign already deployed at ${INSTALL_DIR}/selfsign"
+    SELFSIGN="${INSTALL_DIR}/selfsign"
+fi
 
 # verify_selfsign_asset <file> -> 0 verified, 1 mismatch, 2 no anchored digest
 # The signer is executed with the caller's privileges, so it must match the
@@ -565,6 +572,7 @@ deploy_selfsign() {
                 ;;
         esac
     fi
+    [ -n "$SELFSIGN" ] && return 0
     SELFSIGN_TMP="$(mktemp "${TMPDIR:-/tmp}/selfsign-ohos.XXXXXX")" || {
         warn_echo "  WARN: mktemp failed; cannot download selfsign"
         return 1
@@ -679,6 +687,33 @@ install_workload() {
                 fi
             fi
         done
+        if [ -z "$tb" ] && [ -n "${WORKLOAD_BUNDLE_VERSION:-}" ]; then
+            # Prefer the workload version pinned by versions.env. The rolling
+            # workload-latest asset and the newest-release fallback below are
+            # conveniences; they must not silently override the SDK's pin.
+            pinned_asset="openharmony-workload-${WORKLOAD_BUNDLE_VERSION}.tar.gz"
+            pinned_url="https://github.com/${GH_USER}/sdk-ohos/releases/download/workload-${WORKLOAD_BUNDLE_VERSION}/${pinned_asset}"
+            pinned_tb="${INSTALL_DIR}/workload/pinned/${pinned_asset}"
+            mkdir -p "${INSTALL_DIR}/workload/pinned"
+            if [ -f "$pinned_tb" ]; then
+                pinned_sha="$(workload_expected_sha256 "$pinned_asset" "$pinned_url")"
+                if [ -z "$pinned_sha" ] || ! verify_sha256 "$pinned_tb" "$pinned_sha" "cached pinned workload bundle"; then
+                    info "dropping cached pinned workload bundle (no verifiable checksum)"
+                    rm -f "$pinned_tb"
+                fi
+            fi
+            if [ ! -f "$pinned_tb" ]; then
+                if curl -fsIL --connect-timeout 20 "$pinned_url" >/dev/null 2>&1; then
+                    download_workload_bundle "$pinned_url" "$pinned_tb" "$pinned_asset" \
+                        "workload bundle (pinned ${WORKLOAD_BUNDLE_VERSION})" \
+                        || rm -f "$pinned_tb"
+                fi
+            fi
+            [ -f "$pinned_tb" ] && tb="$pinned_tb"
+        fi
+        if [ -z "$tb" ] && [ -n "${WORKLOAD_BUNDLE_VERSION:-}" ]; then
+            warn_echo "WARN: pinned workload ${WORKLOAD_BUNDLE_VERSION} is unavailable; falling back to workload-latest/newest release"
+        fi
         if [ -z "$tb" ]; then
             # Rolling release with a stable asset name: no GitHub API needed (works without
             # gh and avoids anonymous rate limits). Cached for 7 days and re-verified
@@ -715,7 +750,7 @@ install_workload() {
                          | sed -E 's/.*"(workload-[^"]*)".*/\1/' || true)"
             fi
             sdk_tag="$(printf '%s' "${RESOLVED_URL:-}" | sed -nE 's|.*/releases/download/([^/]+)/.*|\1|p')"
-            sdk_tag="${sdk_tag:-v${SDK_VERSION}-ohos}"
+            sdk_tag="${sdk_tag:-v${SDK_VERSION}-openharmony}"
             wtags="$wtags $sdk_tag"
             for tag in $wtags; do
                 [ -n "$asset" ] && break
@@ -776,134 +811,32 @@ install_workload() {
     fi
 
     info "installing the OpenHarmony platform workload from ${bundle}"
+    info "workload env: DOTNET_ROOT=${DOTNET_ROOT:-} HOME=${HOME:-} PATH=${PATH}"
+    "${INSTALL_DIR}/dotnet" --list-sdks 2>&1 | sed "s/^/  sdk: /" || info "list-sdks failed here"
     dry=""
     [ "${WORKLOAD_DRY_RUN:-0}" = "1" ] && dry="--dry-run"
-    if sh "${bundle}/install-ohos-workload.sh" $dry --dotnet "${INSTALL_DIR}/dotnet" "$bundle"; then
-        info "workload installed (dotnet workload list)"
-        [ -n "$WL_TMP" ] && { rm -rf "$WL_TMP"; WL_TMP=""; }
-        return 0
-    fi
-    [ -n "$WL_TMP" ] && { rm -rf "$WL_TMP"; WL_TMP=""; }
-    workload_error "OpenHarmony workload installation failed"
-    return $?
-}
-
-# ------------------------------------------------------------------ cxx runtime
-# The NativeAOT toolchain (ilc) links GNU libstdc++.so.6 + libgcc_s.so.1 which the
-# device (HarmonyOS) does not ship (it only has LLVM libc++). The ILCompiler pack
-# carries both under its tools/ dir; deploy them to a location the dynamic loader
-# finds (system /lib when writable, else $INSTALL_DIR/lib + LD_LIBRARY_PATH).
-deploy_cxx_runtime() {
-    # find libstdc++/libgcc shipped anywhere in the install (ILCompiler pack tools/)
-    STDCPP=""
-    LIBGCC=""
-    while IFS= read -r f; do
-        case "$f" in
-            *libstdc++.so.6) STDCPP="$f" ;;
-            *libgcc_s.so.1)  LIBGCC="$f" ;;
-        esac
-    done <<EOF
-$(find "$INSTALL_DIR" -name 'libstdc++.so.6' -o -name 'libgcc_s.so.1' 2>/dev/null)
-EOF
-    [ -n "$STDCPP" ] || { info "no libstdc++/libgcc found in install (ILCompiler pack not present)"; return 0; }
-
-    info "deploying C++ runtime for device-side NativeAOT (ilc)"
-    if [ -w /lib ]; then
-        cp -f "$STDCPP" /lib/libstdc++.so.6 && cp -f "$LIBGCC" /lib/libgcc_s.so.1 \
-            && info "  installed libstdc++.so.6 + libgcc_s.so.1 -> /lib" \
-            || warn_echo "  WARN: could not write /lib; falling back to \$INSTALL_DIR/lib"
-    fi
-    if [ ! -f /lib/libstdc++.so.6 ]; then
-        mkdir -p "$INSTALL_DIR/lib"
-        cp -f "$STDCPP" "$INSTALL_DIR/lib/libstdc++.so.6"
-        cp -f "$LIBGCC" "$INSTALL_DIR/lib/libgcc_s.so.1"
-         info "  installed to \$INSTALL_DIR/lib (add to LD_LIBRARY_PATH if ilc still can't load)"
-    fi
-}
-warn_echo() { printf '%s\n' "$*" >&2; }
-
-# ------------------------------------------------------------------ hostpolicy
-# CoreCLR-based tools without a runtimeconfig (e.g. the single-file ilc) resolve
-# as self-contained and look for libhostpolicy.so at the DOTNET_ROOT root; the
-# shared-framework layout keeps it under shared/Microsoft.NETCore.App/<ver>/,
-# which the root lookup misses (device FAIL exit 131, round-15). Mirror the
-# Linux SDK behavior by making it reachable from the install root.
-deploy_hostpolicy() {
-    HP=""
-    while IFS= read -r f; do
-        case "$f" in
-            *shared/Microsoft.NETCore.App/*/libhostpolicy.so) HP="$f"; break ;;
-        esac
-    done <<EOF
-$(find "$INSTALL_DIR" -name 'libhostpolicy.so' 2>/dev/null)
-EOF
-    [ -n "$HP" ] || { info "no libhostpolicy.so found (runtime/SDK shared framework absent)"; return 0; }
-    if [ ! -f "$INSTALL_DIR/libhostpolicy.so" ]; then
-        cp -f "$HP" "$INSTALL_DIR/libhostpolicy.so" \
-            && info "deployed libhostpolicy.so -> $INSTALL_DIR/ (DOTNET_ROOT hostpolicy resolution)" \
-            || warn_echo "  WARN: could not deploy libhostpolicy.so"
-    else
-        info "libhostpolicy.so already at $INSTALL_DIR/"
-    fi
-}
-
-sign_all() {
-    info "signing ELF binaries (.codesign) ..."
-    CNTFILE="${TMPDIR:-/tmp}/dotnet-sign-cnt.$$"
-    printf '0 0 0\n' > "$CNTFILE"
-    # Read the 4-byte ELF magic directly. The host `file` utility can hang on
-    # OpenHarmony filesystems (and is not guaranteed to exist on device).
-    ELF_MAGIC="$(printf '\177ELF')"
-    find "$INSTALL_DIR" -type f 2>/dev/null | while IFS= read -r f; do
-        [ "$(head -c 4 "$f" 2>/dev/null)" = "$ELF_MAGIC" ] || continue
-        # Never re-sign the preferred signer itself: when selfsign is used it
-        # lives in $INSTALL_DIR, and this loop would invoke it on its own file -
-        # the in-place rewrite of a running executable fails (ETXTBSY), which
-        # makes sign_all die on the shipped selfsign asset.
-        if [ -n "$SELFSIGN" ] && [ "$f" = "$SELFSIGN" ]; then
-            read -r s k d < "$CNTFILE"
-            printf '%d %d %d\n' "$s" "$((k + 1))" "$d" > "$CNTFILE"
-            continue
-        fi
-        read -r s k d < "$CNTFILE"
-        # Re-sign unconditionally: shipped signatures may be from older
-        # tooling and rejected by the device (EPERM). selfsign --force
-        # rewrites them with the current algorithm.
-        if sign_elf "$f" >/dev/null 2>&1; then
-            printf '%d %d %d\n' "$((s + 1))" "$k" "$d" > "$CNTFILE"
-        else
-            printf 'WARN: signing failed: %s\n' "$f" >&2
-            printf '%d %d %d\n' "$s" "$k" "$((d + 1))" > "$CNTFILE"
-        fi
+    # Right after the ELF signing pass the freshly installed SDK can briefly
+    # fail to resolve its commands ("The application 'workload' does not
+    # exist"). Wait for the host to answer, then retry once.
+    _i=1
+    while [ "$_i" -le 6 ]; do
+        "${INSTALL_DIR}/dotnet" --list-sdks >/dev/null 2>&1 && break
+        info "waiting for the freshly installed SDK (probe ${_i}/6)"
+        sleep 5
+        _i=$((_i + 1))
     done
-    read -r SIGNED SKIPPED FAILED < "$CNTFILE"
-    rm -f "$CNTFILE"
-    info "signing done: signed=${SIGNED} already_signed=${SKIPPED} failed=${FAILED}"
-    [ "$FAILED" -eq 0 ] || die "some binaries could not be signed"
-}
-
-setup_profile() {
-    pf="$1"
-    [ -f "$pf" ] || return 0
-    if grep -q 'export DOTNET_ROOT=' "$pf" 2>/dev/null; then
-        grep -q 'export TMPDIR=' "$pf" 2>/dev/null || cat >> "$pf" <<EOF
-
-# OpenHarmony sandbox: /tmp is read-only; the runtime reads TMPDIR via Path.GetTempPath().
-export TMPDIR="\${TMPDIR:-\$HOME/.tmp}"
-mkdir -p "\$TMPDIR" 2>/dev/null || true
-EOF
-        return 0
+    if ! env -u DOTNET_MULTILEVEL_LOOKUP DOTNET_ROOT="${INSTALL_DIR}" sh "${bundle}/install-ohos-workload.sh" $dry --dotnet "${INSTALL_DIR}/dotnet" "$bundle"; then
+        info "workload install failed; retrying once after a short delay"
+        sleep 10
+        if ! env -u DOTNET_MULTILEVEL_LOOKUP DOTNET_ROOT="${INSTALL_DIR}" sh "${bundle}/install-ohos-workload.sh" $dry --dotnet "${INSTALL_DIR}/dotnet" "$bundle"; then
+            [ -n "$WL_TMP" ] && { rm -rf "$WL_TMP"; WL_TMP=""; }
+            workload_error "OpenHarmony workload installation failed"
+            return $?
+        fi
     fi
-    cat >> "$pf" <<EOF
-
-# .NET (OpenHarmony install)
-export DOTNET_ROOT=\$HOME/.dotnet
-export PATH=\$PATH:\$DOTNET_ROOT:\$DOTNET_ROOT/tools
-# OpenHarmony sandbox: /tmp is read-only; the runtime reads TMPDIR via Path.GetTempPath().
-export TMPDIR="\${TMPDIR:-\$HOME/.tmp}"
-mkdir -p "\$TMPDIR" 2>/dev/null || true
-EOF
-    info "env vars added to ${pf}"
+    info "workload installed (dotnet workload list)"
+    [ -n "$WL_TMP" ] && { rm -rf "$WL_TMP"; WL_TMP=""; }
+    return 0
 }
 
 # ------------------------------------------------------------------- main
@@ -979,9 +912,9 @@ else
 fi
 
 sign_all
-setup_profile "${HOME}/.bashrc"
-setup_profile "${HOME}/.zshrc"
-setup_profile "${HOME}/.profile"
+setup_profile "${HOME}/.bashrc" "$INSTALL_DIR"
+setup_profile "${HOME}/.zshrc" "$INSTALL_DIR"
+setup_profile "${HOME}/.profile" "$INSTALL_DIR"
 
 # ----------------------------------------------------------------- workload
 install_workload || exit $?
