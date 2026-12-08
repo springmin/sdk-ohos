@@ -45,7 +45,11 @@ jobs:
           if [ "$KEEP" != "true" ]; then
             for repo in runtime-ohos aspnetcore-ohos sdk-ohos; do
               echo "cleaning $owner/$repo"
-              gh release delete "$tag" --repo "$owner/$repo" --yes --cleanup-tag
+              # A draft release has no tag yet; do not let --cleanup-tag turn
+              # the permission check red on a missing ref.
+              gh release delete "$tag" --repo "$owner/$repo" --yes \
+                || echo "WARN: release delete failed for $owner/$repo"
+              gh api -X DELETE "repos/$owner/$repo/git/refs/tags/$tag" >/dev/null 2>&1 || true
             done
           else
             echo "KEEP=true: draft releases $tag left in place"
