@@ -27,7 +27,7 @@ on:
         required: true
         default: 'openharmony-arm64'
       upload_release:
-        description: Upload artifacts to the three -ohos GitHub releases (needs OHOS_RELEASE_TOKEN)
+        description: Upload artifacts to the three -openharmony GitHub releases (needs OHOS_RELEASE_TOKEN)
         type: boolean
         default: false
       crossgen2_version:
@@ -805,7 +805,7 @@ jobs:
               --notes "NativeAOT runtime pack and ILCompiler for .NET $RT_VERSION (openharmony-arm64), built by ohos-full-build run ${{ github.run_id }}."
           gh release upload "$tag" --repo "${{ github.repository_owner }}/sdk-ohos" aot-release/*.nupkg aot-release/SHA256SUMS --clobber
 
-      - name: Publish to -ohos releases
+      - name: Publish the runtime, aspnetcore and sdk releases
         if: inputs.upload_release
         env:
           GH_TOKEN: ${{ secrets.OHOS_RELEASE_TOKEN }}
