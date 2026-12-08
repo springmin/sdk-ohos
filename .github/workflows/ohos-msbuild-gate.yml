@@ -33,8 +33,10 @@ jobs:
           WORKLOAD_SOURCE: ${{ inputs.workload_source }}
         run: |
           set -eux
+          # workflow_dispatch provides the input; a push event leaves it empty.
+          src="${WORKLOAD_SOURCE:-/storage/Users/currentUser/Sources/ohos-workload}"
           rm -rf "$GITHUB_WORKSPACE/ohos-workload"
-          git clone --no-hardlinks --local "$WORKLOAD_SOURCE" "$GITHUB_WORKSPACE/ohos-workload"
+          git clone --no-hardlinks --local "$src" "$GITHUB_WORKSPACE/ohos-workload"
 
       - name: Show the toolchain
         run: |
