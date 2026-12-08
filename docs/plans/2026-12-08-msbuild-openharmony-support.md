@@ -93,6 +93,9 @@ the device, not for the engine's runtime behavior.
   without manual `dotnet selfsign`.
 - The MAUI OpenHarmony slice builds with SDK 11.0.102 + the workload packs
   (`verify-slice.sh --slice-tfm`: OK).
+- `dotnet watch build` works on device: the initial build succeeds, a file
+  change triggers a rebuild (`Build succeeded` twice) with no file-watcher
+  errors (inotify/FileSystemWatcher path).
 - A device-side `dotnet build` now passes: SDK 11.0.100 + workload 1.0.6,
   `net11.0-openharmony26.0`/`openharmony-arm64`, 0 warnings, 5.4 s, produced a
   runnable `ohos-hello.dll`; `OperatingSystem.IsOSPlatform("openharmony")` and
