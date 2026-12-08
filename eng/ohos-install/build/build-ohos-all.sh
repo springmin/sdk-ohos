@@ -167,6 +167,7 @@ done
 
 info() { printf '\n==> %s\n' "$*" | tee -a "$LOG"; }
 die()  { printf 'ERROR: %s\n' "$*" | tee -a "$LOG" >&2; exit 1; }
+warn_echo() { printf '%s\n' "$*" >&2; }
 
 mkdir -p "$FEED" "$ASSETS" "$WORK"
 : > "$LOG"
