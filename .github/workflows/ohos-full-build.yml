@@ -477,7 +477,7 @@ jobs:
                 src="https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet11/nuget/v3/flat2/$id/$v/$id.$v.nupkg"
                 sha="$HOST_PACK_DNCENG_DOTNET11_SHA256" ;;
               *)
-                src="https://github.com/${GH_USER}/runtime-ohos/releases/download/v${REFERENCE_RUNTIME_PACK_VERSION}-ohos/$id.$v.nupkg"
+                src="https://github.com/${GH_USER}/runtime-ohos/releases/download/v${REFERENCE_RUNTIME_PACK_VERSION}-openharmony/$id.$v.nupkg"
                 sha="$(host_pack_sha256 "$id" "$v")" ;;
             esac
             mkdir -p "$d" "$HOSTFEED/$id/$v"
@@ -560,7 +560,7 @@ jobs:
           d="$PKROOT/$REFERENCE_RUNTIME_PACK_VERSION"
           if [ ! -f "$d/data/FrameworkList.xml" ]; then
             mkdir -p "$d"
-            ref_url="https://github.com/${GH_USER}/runtime-ohos/releases/download/v${REFERENCE_RUNTIME_PACK_VERSION}-ohos/Microsoft.NETCore.App.Ref.${REFERENCE_RUNTIME_PACK_VERSION}.nupkg"
+            ref_url="https://github.com/${GH_USER}/runtime-ohos/releases/download/v${REFERENCE_RUNTIME_PACK_VERSION}-openharmony/Microsoft.NETCore.App.Ref.${REFERENCE_RUNTIME_PACK_VERSION}.nupkg"
             bash sdk/eng/ohos-install/build/build-ohos-all.sh --fetch-verified \
               "$ref_url" /tmp/ref.nupkg "${REF_PACK_SHA256:-}" \
               || { echo "ERROR: fork Ref pack failed sha256 verification"; exit 1; }
@@ -675,7 +675,7 @@ jobs:
           sdk_tar=$(ls sdk/artifacts/packages/Release/Shipping/dotnet-sdk-*-openharmony-arm64.tar.gz | head -1)
           [ -n "$sdk_tar" ] || { echo "::error::SDK tarball missing"; exit 1; }
           sdk_version=$(basename "$sdk_tar" | sed 's/dotnet-sdk-//; s/-openharmony-arm64\.tar\.gz//')
-          tag="v${sdk_version}-ohos-dev.$(date +%Y%m%d)"
+          tag="v${sdk_version}-openharmony-dev.$(date +%Y%m%d)"
           sha=$(sha256sum "$sdk_tar" | cut -d' ' -f1)
           {
             echo "### Dev snapshot pin"
@@ -813,15 +813,15 @@ jobs:
             }
           fi
           write_sums sdk/artifacts/packages/Release/Shipping
-          gh release create "v$RT_VERSION-ohos" --repo "${{ github.repository_owner }}/runtime-ohos" \
+          gh release create "v$RT_VERSION-openharmony" --repo "${{ github.repository_owner }}/runtime-ohos" \
             --notes "CI build (workflow_dispatch $BUILDID)" || true
-          gh release upload "v$RT_VERSION-ohos" --repo "${{ github.repository_owner }}/runtime-ohos" --clobber \
+          gh release upload "v$RT_VERSION-openharmony" --repo "${{ github.repository_owner }}/runtime-ohos" --clobber \
             runtime/artifacts/packages/Release/Shipping/* || true
-          gh release create "v$RT_VERSION-ohos" --repo "${{ github.repository_owner }}/aspnetcore-ohos" \
+          gh release create "v$RT_VERSION-openharmony" --repo "${{ github.repository_owner }}/aspnetcore-ohos" \
             --notes "CI build (workflow_dispatch $BUILDID)" || true
-          gh release upload "v$RT_VERSION-ohos" --repo "${{ github.repository_owner }}/aspnetcore-ohos" --clobber \
+          gh release upload "v$RT_VERSION-openharmony" --repo "${{ github.repository_owner }}/aspnetcore-ohos" --clobber \
             aspnetcore/artifacts/packages/Release/Shipping/* || true
-          gh release create "v$SDK_VERSION-ohos" --repo "${{ github.repository_owner }}/sdk-ohos" \
+          gh release create "v$SDK_VERSION-openharmony" --repo "${{ github.repository_owner }}/sdk-ohos" \
             --notes "CI build (workflow_dispatch $BUILDID)" || true
-          gh release upload "v$SDK_VERSION-ohos" --repo "${{ github.repository_owner }}/sdk-ohos" --clobber \
+          gh release upload "v$SDK_VERSION-openharmony" --repo "${{ github.repository_owner }}/sdk-ohos" --clobber \
             sdk/artifacts/packages/Release/Shipping/* || true

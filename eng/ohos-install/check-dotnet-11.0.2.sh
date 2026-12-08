@@ -72,7 +72,7 @@ if [ "$hit" = 1 ]; then
 2. Dispatch sdk-ohos ohos-full-build:
    runtime_ref=release/ohos-11.0.2, aspnetcore_ref=release/ohos-11.0.2,
    sdk_ref=prep/11.0.2, skip_sdk=false, upload_release=true
-3. Verify runtime-ohos/aspnetcore-ohos releases v11.0.2-ohos contain the
+3. Verify runtime-ohos/aspnetcore-ohos releases v11.0.2-openharmony contain the
    Microsoft.NETCore.App.Runtime/Microsoft.AspNetCore.App.Runtime
    openharmony-arm64 11.0.2 nupkgs.
 4. Dispatch ohos-workload-bundle (1.0.7 / Sdk 1.0.4 / runtime 11.0.2) and

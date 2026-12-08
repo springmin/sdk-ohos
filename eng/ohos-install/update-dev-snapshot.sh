@@ -4,7 +4,7 @@
 # Usage:
 #   sh eng/ohos-install/update-dev-snapshot.sh <release-tag> [<sdk-tarball>]
 #
-#   <release-tag>   dev snapshot release tag, e.g. v11.0.100-ohos-dev.20261114
+#   <release-tag>   dev snapshot release tag, e.g. v11.0.100-openharmony-dev.20261114
 #   <sdk-tarball>   optional local dotnet-sdk-*.tar.gz. Without it, the tag's
 #                   SHA256SUMS is downloaded and the SDK tarball digest is read.
 #

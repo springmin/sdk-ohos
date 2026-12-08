@@ -12,9 +12,9 @@ sha="$(sha256sum "$TMP/sdk.tar.gz" | awk '{print $1}')"
 
 VERSIONS_ENV="$TMP/versions.env" \
     sh "$W/eng/ohos-install/update-dev-snapshot.sh" \
-    v11.0.100-ohos-dev.20990101 "$TMP/sdk.tar.gz" > "$TMP/out.log"
+    v11.0.100-openharmony-dev.20990101 "$TMP/sdk.tar.gz" > "$TMP/out.log"
 
-grep -q '^: "${SDK_RELEASE_TAG:=v11.0.100-ohos-dev.20990101}"$' "$TMP/versions.env" \
+grep -q '^: "${SDK_RELEASE_TAG:=v11.0.100-openharmony-dev.20990101}"$' "$TMP/versions.env" \
     || { echo "FAIL: SDK_RELEASE_TAG not updated" >&2; cat "$TMP/out.log" >&2; exit 1; }
 grep -q "^: \"\${SDK_TARBALL_SHA256:=$sha}\"$" "$TMP/versions.env" \
     || { echo "FAIL: SDK_TARBALL_SHA256 not updated" >&2; cat "$TMP/out.log" >&2; exit 1; }
