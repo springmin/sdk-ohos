@@ -28,6 +28,25 @@ on:
         type: choice
         options: ["true", "false"]
         default: "true"
+      web:
+        description: "Run the hello-web Kestrel HAP device test"
+        type: choice
+        options: ["false", "true"]
+        default: "false"
+      web_sign_mode:
+        description: "Signing material for the hello-web HAP"
+        type: choice
+        options: ["device", "huawei", "release"]
+        default: "device"
+      web_sign_args:
+        description: "Extra sign-for-device.sh args (e.g. the DevEco config dir)"
+        required: false
+        default: ""
+      msbuild_gate:
+        description: "Run the device dotnet build + MTP test gate"
+        type: choice
+        options: ["true", "false"]
+        default: "true"
       soak_min:
         description: "Soak minutes (0 disables)"
         required: false
@@ -39,7 +58,7 @@ on:
       workload_source:
         description: "Local ohos-workload checkout on the runner"
         required: false
-        default: "/storage/Users/currentUser/springsources/ohos-workload"
+        default: "/storage/Users/currentUser/Sources/ohos-workload"
 
 permissions:
   contents: read
@@ -137,6 +156,28 @@ jobs:
             args+=(--suite)
           fi
           sh ohos-workload/scripts/device-round.sh "${args[@]}"
+
+      - name: Run the hello-web Kestrel HAP
+        if: ${{ inputs.web == 'true' }}
+        env:
+          HDC: ${{ env.HDC }}
+          DEVICE: ${{ env.DEVICE }}
+          SIGN_MODE: ${{ inputs.web_sign_mode }}
+          SIGN_ARGS: ${{ inputs.web_sign_args }}
+          OHOS_ENC_PWD: ${{ secrets.OHOS_ENC_PWD }}
+        run: |
+          set -euo pipefail
+          sh ohos-workload/test/hello-web/run-device.sh \
+            --mode "${{ inputs.mode }}" \
+            --device "$DEVICE"
+
+      - name: Run the MSBuild build/test gate
+        if: ${{ inputs.msbuild_gate == 'true' }}
+        env:
+          MSBUILDDISABLENODEREUSE: "0"
+        run: |
+          set -eux
+          sh ohos-workload/test/msbuild-gate/run-gate.sh
 
       - name: Show device round archive
         if: always()
