@@ -206,11 +206,11 @@ function Get-CurrentRuntimeToolsetSpecs() {
 function Get-RuntimeInstallVersion([string]$component, [string]$version) {
     switch ($component) {
         'dotnet' {
-            $productVersion = Get-VersionDetailsProperty 'MicrosoftNETCoreAppRefPackageVersion'
+            $productVersion = Get-VersionProperty 'MicrosoftNETCoreAppRefPackageVersion'
             $buildVersionProperty = 'MicrosoftNETCorePlatformsPackageVersion'
         }
         'aspnetcore' {
-            $productVersion = Get-VersionDetailsProperty 'MicrosoftAspNetCoreAppRefPackageVersion'
+            $productVersion = Get-VersionProperty 'MicrosoftAspNetCoreAppRefPackageVersion'
             $buildVersionProperty = 'MicrosoftAspNetCoreAppRefInternalPackageVersion'
         }
         default { return $version }
@@ -220,7 +220,7 @@ function Get-RuntimeInstallVersion([string]$component, [string]$version) {
         return $version
     }
 
-    $buildVersion = Get-VersionDetailsProperty $buildVersionProperty
+    $buildVersion = Get-VersionProperty $buildVersionProperty
     if ([string]::IsNullOrEmpty($buildVersion)) {
         throw "Missing runtime build version property '$buildVersionProperty' in eng/Version.Details.props."
     }

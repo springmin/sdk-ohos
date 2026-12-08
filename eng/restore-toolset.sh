@@ -115,11 +115,11 @@ function GetRuntimeInstallVersion {
   local product_version build_version_property
   case "$component" in
     dotnet)
-      product_version=$(ReadVersionDetailsProperty "MicrosoftNETCoreAppRefPackageVersion")
+      product_version=$(ReadVersionProperty "MicrosoftNETCoreAppRefPackageVersion")
       build_version_property="MicrosoftNETCorePlatformsPackageVersion"
       ;;
     aspnetcore)
-      product_version=$(ReadVersionDetailsProperty "MicrosoftAspNetCoreAppRefPackageVersion")
+      product_version=$(ReadVersionProperty "MicrosoftAspNetCoreAppRefPackageVersion")
       build_version_property="MicrosoftAspNetCoreAppRefInternalPackageVersion"
       ;;
     *) echo "$version"; return ;;
@@ -131,7 +131,7 @@ function GetRuntimeInstallVersion {
   fi
 
   local build_version
-  build_version=$(ReadVersionDetailsProperty "$build_version_property")
+  build_version=$(ReadVersionProperty "$build_version_property")
   if [[ -z "$build_version" ]]; then
     echo "Missing runtime build version property '$build_version_property' in eng/Version.Details.props." >&2
     return 1
