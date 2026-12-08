@@ -17,7 +17,9 @@ TARGET="11.0.2"
 META="https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/11.0/releases.json"
 TMP="$(mktemp)"
 REFTMP="$(mktemp)"
-trap 'rm -f "$TMP" "$REFTMP"' EXIT
+SDKTMP="$(mktemp)"
+trap 'rm -f "$TMP" "$REFTMP" "$SDKTMP"' EXIT
+SDK_PROPS="https://raw.githubusercontent.com/dotnet/sdk/release/11.0.1xx/eng/Versions.props"
 # Stable packs land on nuget.org; the dnceng dotnet11 feed carries
 # build-specific versions and may also carry the stable one after release.
 REF_INDEXES="https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.ref/index.json
@@ -66,6 +68,18 @@ REFCHECK
     fi
 done
 
+# Upstream ships 11.0.2 as SDK 11.0.102: release/11.0.1xx bumps
+# VersionSDKMinorPatch to 2. A patch < 2 means the SDK sources are not ready.
+sdk_patch=""
+if curl -fsSL --retry 2 --connect-timeout 20 --max-time 60 "$SDK_PROPS" -o "$SDKTMP"; then
+    sdk_patch="$(sed -n 's/.*<VersionSDKMinorPatch>\([^<]*\)<\/VersionSDKMinorPatch>.*/\1/p' "$SDKTMP" | head -1)"
+fi
+sdk_ready=0
+case "$sdk_patch" in
+    2|3|4|5|6|7|8|9|1[0-9]) sdk_ready=1 ;;
+    *) sdk_ready=0 ;;
+esac
+
 if [ "$meta_ok" = 0 ] && [ "$tag_ok" = 0 ]; then
     echo "11.0.2 watch: every poll source failed (metadata and tags)"
     exit 1
@@ -91,7 +105,7 @@ if [ "$ref_ok" = 1 ]; then
     if [ "$ref_hit" = 1 ]; then ref_state=present; else ref_state=absent; fi
 fi
 
-echo "11.0.2 watch: latest-release='${latest:-unknown}' tag=$([ "$tag_hit" = 1 ] && echo present || echo absent) ref-pack=$ref_state"
+echo "11.0.2 watch: latest-release='${latest:-unknown}' tag=$([ "$tag_hit" = 1 ] && echo present || echo absent) ref-pack=$ref_state sdk-source=11.0.1xx(patch=${sdk_patch:-unknown})"
 if [ "$hit" = 1 ] && [ "$ref_hit" != 1 ]; then
     cat <<'EOF'
 
@@ -100,6 +114,17 @@ nuget.org or the dnceng dotnet11 feed yet. The full build seeds the Ref pack
 and runs the in-tree ILLink tool against the 11.0.2 runtime, so it would fail
 with "shared framework/tooling runtime missing" (MSB6006/exit 150) or NU1100.
 Keep waiting; the next scheduled poll re-checks both feeds.
+EOF
+    exit 11
+fi
+
+if [ "$hit" = 1 ] && [ "$sdk_ready" != 1 ]; then
+    cat <<'EOF'
+
+11.0.2 metadata and the Ref pack are out, but dotnet/sdk release/11.0.1xx is
+still at VersionSDKMinorPatch < 2. Upstream ships 11.0.2 as SDK 11.0.102, so
+the 11.0.102 SDK sources are not ready yet; keep waiting for the patch bump
+(and the 11.0.2 servicing commits on that branch).
 EOF
     exit 11
 fi
@@ -117,11 +142,10 @@ if [ "$hit" = 1 ]; then
 2. Dispatch sdk-ohos ohos-full-build (validation first):
    runtime_ref=release/ohos-11.0.2, aspnetcore_ref=release/ohos-11.0.2,
    sdk_ref=prep/11.0.2, skip_sdk=true, upload_release=false
-   Then the release shape: skip_sdk=true, upload_release=true (runtime and
-   aspnetcore only). An SDK redist is a separate line: use an 11.0.x sdk_ref
-   and a matching sdk_release_tag (add -rN only if that release already exists).
-   Note: prep/11.0.2 tracks the 12.0 SDK line and is the tooling checkout, not
-   an 11.0 SDK redist source.
+   For the release shape use sdk_ref=release/ohos-11.0.102 (the 11.0.1xx
+   branch with the ported tooling), skip_sdk=false, upload_release=true and
+   sdk_release_tag=v11.0.102-openharmony. prep/11.0.2 is the 12.0 tooling
+   checkout and must not build the redist.
 3. Verify runtime-ohos/aspnetcore-ohos releases v11.0.2-openharmony contain the
    Microsoft.NETCore.App.Runtime/Microsoft.AspNetCore.App.Runtime
    openharmony-arm64 11.0.2 nupkgs.
