@@ -825,10 +825,12 @@ install_workload() {
         sleep 5
         _i=$((_i + 1))
     done
-    if ! env -u DOTNET_MULTILEVEL_LOOKUP DOTNET_ROOT="${INSTALL_DIR}" sh "${bundle}/install-ohos-workload.sh" $dry --dotnet "${INSTALL_DIR}/dotnet" "$bundle"; then
+    # Run from the SDK root (a repo cwd may carry a global.json pinning a
+    # different SDK) and put the new root first on PATH for any bare dotnet call.
+    if ! ( cd "${INSTALL_DIR}" && env -u DOTNET_MULTILEVEL_LOOKUP DOTNET_ROOT="${INSTALL_DIR}" PATH="${INSTALL_DIR}:${PATH}" sh "${bundle}/install-ohos-workload.sh" $dry --dotnet "${INSTALL_DIR}/dotnet" "$bundle" ); then
         info "workload install failed; retrying once after a short delay"
         sleep 10
-        if ! env -u DOTNET_MULTILEVEL_LOOKUP DOTNET_ROOT="${INSTALL_DIR}" sh "${bundle}/install-ohos-workload.sh" $dry --dotnet "${INSTALL_DIR}/dotnet" "$bundle"; then
+        if ! ( cd "${INSTALL_DIR}" && env -u DOTNET_MULTILEVEL_LOOKUP DOTNET_ROOT="${INSTALL_DIR}" PATH="${INSTALL_DIR}:${PATH}" sh "${bundle}/install-ohos-workload.sh" $dry --dotnet "${INSTALL_DIR}/dotnet" "$bundle" ); then
             [ -n "$WL_TMP" ] && { rm -rf "$WL_TMP"; WL_TMP=""; }
             workload_error "OpenHarmony workload installation failed"
             return $?
