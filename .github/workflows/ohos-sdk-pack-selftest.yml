@@ -100,12 +100,35 @@ jobs:
           done
           ls -l "$feed"
 
+      - name: Stage the runtime tarball for the local asset server
+        env:
+          RT: ${{ inputs.rt_version }}
+          PACKS_TAG: ${{ inputs.packs_tag }}
+        run: |
+          set -euo pipefail
+          blob="$(sed -n 's/.*<MicrosoftNETCorePlatformsPackageVersion>\([^<]*\)<.*/\1/p' sdk/eng/Version.Details.props | head -1)"
+          [ -n "$blob" ] || { echo "cannot read MicrosoftNETCorePlatformsPackageVersion"; exit 1; }
+          assets="$PWD/sdk/eng/ohos-install/.work/assets"
+          mkdir -p "$assets/Runtime/$blob" "$assets/Runtime/$RT"
+          base="https://github.com/${{ github.repository_owner }}/runtime-ohos/releases/download/$PACKS_TAG"
+          tb="dotnet-runtime-$RT-openharmony-arm64.tar.gz"
+          echo "fetching $tb (layout blob $blob)"
+          curl -fsSL --retry 3 "$base/$tb" -o "/tmp/$tb"
+          cp "/tmp/$tb" "$assets/Runtime/$blob/$tb"
+          cp "/tmp/$tb" "$assets/Runtime/$RT/$tb"
+          echo "$assets" > /tmp/assets-dir
+          ls -l "$assets/Runtime/$blob/$tb"
+
       - name: Build the SDK redist (stage 4 only)
         env:
           RT_VERSION: ${{ inputs.rt_version }}
           BUILDID: ${{ inputs.buildid }}
         run: |
           set -euo pipefail
+          assets="$(cat /tmp/assets-dir)"
+          python3 -m http.server 8000 --directory "$assets" >/tmp/assets-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
           cd sdk
           RUNTIME_REPO="$PWD/../runtime" bash eng/ohos-install/build/build-ohos-all.sh \
             --stage-only=4 --skip-runtime --skip-aspnetcore \
