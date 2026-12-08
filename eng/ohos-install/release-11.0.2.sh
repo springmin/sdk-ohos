@@ -8,10 +8,14 @@
 #
 #   --apply       rewrite BOOTSTRAP_SDK_VERSION/BOOTSTRAP_RUNTIME_VERSION in
 #                 versions.env (backup first); review, commit and push prep/11.0.2
-#   --dispatch    trigger ohos-full-build on prep/11.0.2 (requires GH_TOKEN)
-#   --verify      check the v11.0.2-openharmony release assets in runtime/aspnetcore
+#   --dispatch    trigger ohos-full-build (release shape uses SDK 11.0.102;
+#                 requires GH_TOKEN)
+#   --verify      check the runtime/aspnetcore and SDK 11.0.102 release assets
 #   --full        --apply + --dispatch
-#   --validation  dispatch with skip_sdk=true and upload_release=false
+#   --validation  dispatch with sdk_ref=prep/11.0.2, skip_sdk=true and
+#                 upload_release=false (pack validation only)
+#   --print-dispatch  print the dispatch payload and exit (no token needed)
+#   --finalize-sdk    after the SDK release: bump SDK_RELEASE_TAG/SDK_VERSION
 #   --preflight   read-only readiness check (pins, tags, reference pack,
 #                 release secret); runnable before the official release
 #
@@ -30,6 +34,11 @@ DISPATCH=0
 VERIFY=0
 VALIDATION=0
 PREFLIGHT=0
+FINALIZE_SDK=0
+PRINT_DISPATCH=0
+SDK_TAG="${SDK_RELEASE_TAG_11_0_2:-v11.0.102-openharmony}"
+SDK_REF="${SDK_REF:-}"
+AOT_MIRROR="${AOT_MIRROR:-}"
 
 for arg in "$@"; do
     case "$arg" in
@@ -38,9 +47,11 @@ for arg in "$@"; do
         --verify) VERIFY=1 ;;
         --full) APPLY=1; DISPATCH=1 ;;
         --validation) VALIDATION=1; DISPATCH=1 ;;
+        --print-dispatch) PRINT_DISPATCH=1; DISPATCH=1 ;;
+        --finalize-sdk) FINALIZE_SDK=1 ;;
         --preflight) PREFLIGHT=1 ;;
         -h|--help)
-            sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *) echo "unknown argument: $arg" >&2; exit 2 ;;
@@ -70,6 +81,38 @@ api() { # <method> <path> [body]
     fi
 }
 
+
+make_payload() { # JSON on stdout; sets PAYLOAD_* for the caller
+    BUILDID="${BUILDID:-$(date -u +%Y%m%d).1}"
+    if [ "$VALIDATION" = 1 ]; then
+        PAYLOAD_SKIP=true
+        PAYLOAD_UPLOAD=false
+        PAYLOAD_SDK_REF="${SDK_REF:-prep/11.0.2}"
+        PAYLOAD_AOT="${AOT_MIRROR:-false}"
+    else
+        PAYLOAD_SKIP=false
+        PAYLOAD_UPLOAD=true
+        PAYLOAD_SDK_REF="${SDK_REF:-release/ohos-11.0.102}"
+        PAYLOAD_AOT="${AOT_MIRROR:-true}"
+    fi
+    python3 - "$BUILDID" "$PAYLOAD_SKIP" "$PAYLOAD_UPLOAD" "$PAYLOAD_SDK_REF" "$SDK_TAG" "$PAYLOAD_AOT" "$VALIDATION" <<'PY'
+import json, sys
+buildid, skip_sdk, upload, sdk_ref, sdk_tag, aot, validation = sys.argv[1:8]
+inputs = {
+    "runtime_ref": "release/ohos-11.0.2",
+    "aspnetcore_ref": "release/ohos-11.0.2",
+    "sdk_ref": sdk_ref,
+    "buildid": buildid,
+    "rid": "openharmony-arm64",
+    "skip_sdk": skip_sdk == "true",
+    "upload_release": upload == "true",
+    "publish_aot_mirror": aot == "true",
+}
+if validation != "1":
+    inputs["sdk_release_tag"] = sdk_tag
+print(json.dumps({"ref": "prep/11.0.2", "inputs": inputs}))
+PY
+}
 
 preflight() {
     fails=0
@@ -145,6 +188,11 @@ if [ "$PREFLIGHT" = 1 ]; then
     exit $?
 fi
 
+if [ "$PRINT_DISPATCH" = 1 ]; then
+    make_payload
+    exit 0
+fi
+
 TMP="$(mktemp)"
 trap 'rm -f "$TMP"' EXIT
 curl -fsSL --retry 2 --connect-timeout 20 --max-time 60 "$META" -o "$TMP" \
@@ -169,8 +217,12 @@ def key(v):
 sys.exit(0 if key(sys.argv[1]) >= key(sys.argv[2]) else 1)
 PY
 then
-    echo "11.0.2 is not released yet; nothing to update."
-    exit 0
+    if [ "$FINALIZE_SDK" = 1 ]; then
+        echo "official 11.0.2 metadata is not out yet; checking the SDK release only."
+    else
+        echo "11.0.2 is not released yet; nothing to update."
+        exit 0
+    fi
 fi
 
 if [ -z "$LATEST_SDK" ] || [ -z "$LATEST_RUNTIME" ]; then
@@ -222,34 +274,14 @@ PY
 fi
 
 if [ "$DISPATCH" = 1 ]; then
-    [ -n "$TOKEN" ] || { echo "ERROR: --dispatch requires GH_TOKEN" >&2; exit 1; }
-    BUILDID="${BUILDID:-$(date -u +%Y%m%d).1}"
-    if [ "$VALIDATION" = 1 ]; then
-        SKIP_SDK=true
-        UPLOAD_RELEASE=false
-    else
-        SKIP_SDK=false
-        UPLOAD_RELEASE=true
+    BODY="$(make_payload)"
+    SKIP_SDK="$PAYLOAD_SKIP"
+    UPLOAD_RELEASE="$PAYLOAD_UPLOAD"
+    if [ "$VALIDATION" != 1 ]; then
         echo "NOTE: upload_release=true uses the OHOS_RELEASE_TOKEN repository secret."
     fi
-    BODY="$(python3 - "$BUILDID" "$SKIP_SDK" "$UPLOAD_RELEASE" <<'PY'
-import json, sys
-buildid, skip_sdk, upload = sys.argv[1:4]
-print(json.dumps({
-    "ref": "prep/11.0.2",
-    "inputs": {
-        "runtime_ref": "release/ohos-11.0.2",
-        "aspnetcore_ref": "release/ohos-11.0.2",
-        "sdk_ref": "prep/11.0.2",
-        "buildid": buildid,
-        "rid": "openharmony-arm64",
-        "skip_sdk": skip_sdk,
-        "upload_release": upload,
-    },
-}))
-PY
-)"
-    echo "dispatching ohos-full-build (buildid=$BUILDID skip_sdk=$SKIP_SDK upload_release=$UPLOAD_RELEASE)"
+    [ -n "$TOKEN" ] || { echo "ERROR: --dispatch requires GH_TOKEN" >&2; exit 1; }
+    echo "dispatching ohos-full-build (buildid=$BUILDID sdk_ref=$PAYLOAD_SDK_REF skip_sdk=$SKIP_SDK upload_release=$UPLOAD_RELEASE aot_mirror=$PAYLOAD_AOT)"
     code="$(curl -sS -o /tmp/release-11.0.2-dispatch.out -w '%{http_code}' -X POST \
         -H "Authorization: Bearer $TOKEN" \
         -H 'Accept: application/vnd.github+json' \
@@ -285,6 +317,61 @@ print("  tag:", d.get("tag_name"), "assets:", len(names))
 print("  expected nupkg:", match[0] if match else "MISSING")
 PY
     done
+    echo "== sdk-ohos ($SDK_TAG) =="
+    api GET "/repos/$OWNER/sdk-ohos/releases/tags/$SDK_TAG" \
+        | python3 - "$SDK_TAG" <<'PY'
+import json, sys
+tag = sys.argv[1]
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    print("  no %s release" % tag)
+    raise SystemExit(0)
+names = [a.get("name", "") for a in d.get("assets", [])]
+want = "dotnet-sdk-11.0.102-openharmony-arm64.tar.gz"
+print("  tag:", d.get("tag_name"), "assets:", len(names))
+print("  expected sdk tarball:", want if want in names else "MISSING")
+PY
+fi
+
+if [ "$FINALIZE_SDK" = 1 ]; then
+    echo "checking sdk-ohos release $SDK_TAG"
+    if ! api GET "/repos/$OWNER/sdk-ohos/releases/tags/$SDK_TAG" \
+        | python3 - "$SDK_TAG" <<'PY'
+import json, sys
+tag = sys.argv[1]
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    print("  no %s release" % tag)
+    raise SystemExit(1)
+names = [a.get("name", "") for a in d.get("assets", [])]
+want = "dotnet-sdk-11.0.102-openharmony-arm64.tar.gz"
+if want not in names:
+    print("  %s is missing %s" % (tag, want))
+    raise SystemExit(1)
+print("  %s has %s" % (tag, want))
+PY
+    then
+        echo "SDK release not ready; nothing to finalize." >&2
+        exit 1
+    fi
+    python3 - "$VERSIONS" "$SDK_TAG" <<'PY'
+import re, sys
+path, tag = sys.argv[1:3]
+text = open(path, encoding="utf-8").read()
+def set_default(name, value):
+    global text
+    text, n = re.subn(rf'(: "\$\{{{name}:=[^}}]*\}}")', rf': "${{{name}:={value}}}"', text, count=1)
+    if n != 1:
+        raise SystemExit(f"pin not found: {name}")
+set_default("SDK_RELEASE_TAG", tag)
+set_default("SDK_VERSION", "11.0.102")
+open(path, "w", encoding="utf-8").write(text)
+print("updated", path)
+PY
+    echo "next: run eng/ohos-install/refresh-release-anchors.sh on this branch,"
+    echo "      update SDK_TARBALL_SHA256, then commit and push."
 fi
 
 cat <<EOF
@@ -297,4 +384,7 @@ Post-build next steps:
 3. Mirror the bundle to the sdk-ohos release workload-1.0.7 and update
    WORKLOAD_BUNDLE_VERSION/WORKLOAD_BUNDLE_SHA256.
 4. Run the hello-web JIT/AOT device gate (includes /exec for pal_process).
+5. After the SDK release: --finalize-sdk, then refresh-release-anchors.sh and
+   commit SDK_TARBALL_SHA256.
+6. After aot-packs-11.0.2 is published: update-aot-pins-11.0.2.sh.
 EOF
