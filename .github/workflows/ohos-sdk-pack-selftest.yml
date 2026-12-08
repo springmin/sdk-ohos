@@ -87,7 +87,7 @@ jobs:
           PACKS_TAG: ${{ inputs.packs_tag }}
         run: |
           set -euo pipefail
-          feed="$PWD/sdk/eng/ohos-install/build/.work/feed"
+          feed="$PWD/sdk/eng/ohos-install/.work/feed"
           mkdir -p "$feed"
           base="https://github.com/${{ github.repository_owner }}/runtime-ohos/releases/download/$PACKS_TAG"
           for asset in \
@@ -129,5 +129,5 @@ jobs:
           name: sdk-11.0.102-selftest
           path: |
             sdk/artifacts/**/dotnet-sdk-*-openharmony-arm64.tar.gz
-            sdk/eng/ohos-install/build/.work/build.log
+            sdk/eng/ohos-install/.work/build.log
           if-no-files-found: warn
