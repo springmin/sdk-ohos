@@ -92,6 +92,11 @@ the device, not for the engine's runtime behavior.
   `net11.0-openharmony26.0`/`openharmony-arm64`, 0 warnings, 5.4 s, produced a
   runnable `ohos-hello.dll`; `OperatingSystem.IsOSPlatform("openharmony")` and
   `("Linux")` are both true on device.
+- `dotnet test` works through Microsoft.Testing.Platform: xUnit v3 + MTP
+  (`global.json` `"test": { "runner": "Microsoft.Testing.Platform" }`), the
+  generated apphost signed with `dotnet selfsign`, and
+  `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`; a `net11.0` test project passed
+  1/1 on device in 933 ms.
 
 ## Gaps and porting work
 
@@ -133,12 +138,15 @@ MSBuild's Unix branches would be false on device. The minimal fixes:
 2. MSBuild server/node reuse: the default build succeeded without `MSB4216`
    or pipe errors; an explicit two-build server-reuse check is still worth
    adding. Fallback remains `--disable-build-servers` / `-nodeReuse:false`.
-3. `dotnet test` / VSTest testhost on device fails: `DotnetTestHostManager`
+3. `dotnet test`: the VSTest testhost still fails — `DotnetTestHostManager`
    resolves `dotnet` as `SpecialFolder.UserProfile/.dotnet/dotnet`
    (`/data/service/el2/.../Docs/.dotnet/dotnet`), which is inaccessible;
-   `DOTNET_ROOT`/`DOTNET_HOST_PATH` are ignored. Options: use
-   `Microsoft.Testing.Platform` (xunit v3 / MTP mode, runs the test app
-   directly) or patch the test platform to honor `DOTNET_ROOT`.
+   `DOTNET_ROOT`/`DOTNET_HOST_PATH` are ignored. Use MTP instead (verified):
+   xUnit v3 + `Microsoft.Testing.Platform`, set the `global.json` test runner,
+   sign the generated apphost with `dotnet selfsign` (the workload signs only
+   `net*-openharmony*` apphosts), and set
+   `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`. A follow-up could teach the
+   workload/test SDK to sign test apphosts automatically.
 4. `dotnet watch` (FileSystemWatcher/inotify) on device.
 
 ## Recommendation
