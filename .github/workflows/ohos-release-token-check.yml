@@ -1,0 +1,52 @@
+name: ohos-release-token-check
+
+# Verifies the OHOS_RELEASE_TOKEN secret can create, upload to and delete a
+# draft release in each product repository. This is the cross-repo publish
+# permission the 11.0.2 release job depends on. GitHub-hosted runner; no
+# device or OHOS runner needed.
+on:
+  workflow_dispatch:
+    inputs:
+      keep:
+        description: "Keep the draft releases for inspection (debug)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: release token cross-repo write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ secrets.OHOS_RELEASE_TOKEN }}
+    steps:
+      - name: Create, upload and delete a draft release in each repo
+        env:
+          KEEP: ${{ inputs.keep }}
+        run: |
+          set -euo pipefail
+          owner="${{ github.repository_owner }}"
+          tag="token-check-${GITHUB_RUN_ID}"
+          printf 'release token check %s\n' "$tag" > /tmp/token-check.txt
+          for repo in runtime-ohos aspnetcore-ohos sdk-ohos; do
+            echo "== $owner/$repo =="
+            gh release create "$tag" --repo "$owner/$repo" \
+              --title "release token check $tag" \
+              --notes "Temporary draft created by ohos-release-token-check. Safe to delete." \
+              --draft
+            gh release upload "$tag" /tmp/token-check.txt --repo "$owner/$repo" --clobber
+            assets="$(gh release view "$tag" --repo "$owner/$repo" --json assets --jq '.assets[].name')"
+            echo "assets: $assets"
+            echo "$assets" | grep -qx token-check.txt
+          done
+          if [ "$KEEP" != "true" ]; then
+            for repo in runtime-ohos aspnetcore-ohos sdk-ohos; do
+              echo "cleaning $owner/$repo"
+              gh release delete "$tag" --repo "$owner/$repo" --yes --cleanup-tag
+            done
+          else
+            echo "KEEP=true: draft releases $tag left in place"
+          fi
