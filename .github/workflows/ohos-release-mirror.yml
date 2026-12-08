@@ -77,11 +77,18 @@ jobs:
           echo "SRC=v$VERSION-ohos" >> "$GITHUB_ENV"
           echo "DST=v$VERSION-openharmony" >> "$GITHUB_ENV"
           echo "mirroring v$VERSION-ohos -> v$VERSION-openharmony"
+          # New lines (11.0.2+) never publish a -ohos source release. Skip
+          # instead of failing the nightly job or creating an empty release.
+          if ! gh release view "$SRC" --repo "${{ github.repository_owner }}/$REPO" >/dev/null 2>&1; then
+            echo "source release $SRC does not exist; $DST is published directly by ohos-full-build (nothing to mirror)"
+            echo "SKIP_MIRROR=1" >> "$GITHUB_ENV"
+          fi
 
       # The distribution releases are created here on first sight so a new
       # version line does not need a manual `gh release create` before the
       # mirror can populate it. Idempotent: existing releases are left alone.
       - name: Ensure the destination release exists
+        if: env.SKIP_MIRROR != '1'
         run: |
           set -euo pipefail
           OWNER="${{ github.repository_owner }}"
@@ -102,6 +109,7 @@ jobs:
             --notes "Distribution line mirrored from v$VERSION-ohos (ohos-release-mirror.yml)."
 
       - name: Mirror the latest Shipping assets to the post-rename release
+        if: env.SKIP_MIRROR != '1'
         run: |
           set -euo pipefail
           OWNER="${{ github.repository_owner }}"
@@ -141,7 +149,7 @@ jobs:
       # its base (the workload release itself carries only a 2-line preview sums).
       # Mirrors one asset + the sums, so it stays cheap on release/schedule runs.
       - name: Mirror the latest workload bundle into the post-rename release
-        if: matrix.band == 'sdk'
+        if: env.SKIP_MIRROR != '1' && matrix.band == 'sdk'
         run: |
           set -euo pipefail
           OWNER="${{ github.repository_owner }}"
