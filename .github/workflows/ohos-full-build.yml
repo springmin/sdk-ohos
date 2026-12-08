@@ -817,58 +817,69 @@ jobs:
         run: |
           set -euo pipefail
           RT_VERSION=$(ls runtime/artifacts/packages/Release/Shipping/Microsoft.NETCore.App.Ref.*.nupkg | grep -vE 'symbols|\.dev\.' | sed 's/.*Ref\.//; s/\.nupkg//' | sort -u | tail -1)
-          SDK_TAR=$(ls sdk/artifacts/packages/Release/Shipping/dotnet-sdk-*-openharmony-arm64.tar.gz | head -1)
-          SDK_VERSION=$(basename "$SDK_TAR" | sed 's/dotnet-sdk-//; s/-openharmony-arm64\.tar\.gz//')
-          echo "Publishing runtime/aspnetcore at $RT_VERSION, sdk redist at $SDK_VERSION"
+          # The SDK packaging stage is optional (skip_sdk=true); without a
+          # tarball this step still publishes runtime/aspnetcore.
+          SDK_TAR="$(ls sdk/artifacts/packages/Release/Shipping/dotnet-sdk-*-openharmony-arm64.tar.gz 2>/dev/null | head -1 || true)"
+          SDK_VERSION=""
+          if [ -n "$SDK_TAR" ]; then
+              SDK_VERSION="$(basename "$SDK_TAR" | sed 's/dotnet-sdk-//; s/-openharmony-arm64\.tar\.gz//')"
+              echo "Publishing runtime/aspnetcore at $RT_VERSION, sdk redist at $SDK_VERSION"
+          else
+              echo "Publishing runtime/aspnetcore at $RT_VERSION (no SDK tarball: skip_sdk run)"
+          fi
           gh auth status
           # Publish SHA256SUMS next to the assets (C2/C6 follow-up): installers
           # verify against the sibling SHA256SUMS from the same release.
           write_sums() { # <dir>
-            local dir="$1"
-            (cd "$dir" && find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 -r sha256sum) > "$dir/SHA256SUMS"
-            echo "SHA256SUMS: $dir ($(wc -l < "$dir/SHA256SUMS") files)"
+              local dir="$1"
+              (cd "$dir" && find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 -r sha256sum) > "$dir/SHA256SUMS"
+              echo "SHA256SUMS: $dir ($(wc -l < "$dir/SHA256SUMS") files)"
           }
           write_sums runtime/artifacts/packages/Release/Shipping
           write_sums aspnetcore/artifacts/packages/Release/Shipping
-          # Device-side selfsign: checked-in signed Go binary (see
-          # eng/ohos-install/selfsign-go/README.md). Ship it with the SDK and
-          # fail closed when the checked-in asset and the installer pin drift.
-          if [ -d sdk/artifacts/packages/Release/Shipping ]; then
-            cp -f sdk/eng/ohos-install/selfsign-ohos-arm64 \
-              sdk/artifacts/packages/Release/Shipping/selfsign-ohos-arm64
-            chmod 0755 sdk/artifacts/packages/Release/Shipping/selfsign-ohos-arm64
-            want_selfsign="$(sed -n 's/.*SELFSIGN_SHA256:=\([0-9a-f]*\).*/\1/p' sdk/eng/ohos-install/versions.env | head -1)"
-            got_selfsign="$(sha256sum sdk/artifacts/packages/Release/Shipping/selfsign-ohos-arm64 | cut -d' ' -f1)"
-            [ -n "$want_selfsign" ] && [ "$want_selfsign" = "$got_selfsign" ] || {
-              echo "::error::selfsign-ohos-arm64 sha256 ($got_selfsign) != SELFSIGN_SHA256 ($want_selfsign); update versions.env when replacing the binary"
-              exit 1
-            }
+          if [ -n "$SDK_TAR" ] && [ -d sdk/artifacts/packages/Release/Shipping ]; then
+              # Device-side selfsign: checked-in signed Go binary (see
+              # eng/ohos-install/selfsign-go/README.md). Ship it with the SDK and
+              # fail closed when the checked-in asset and the installer pin drift.
+              cp -f sdk/eng/ohos-install/selfsign-ohos-arm64 \
+                  sdk/artifacts/packages/Release/Shipping/selfsign-ohos-arm64
+              chmod 0755 sdk/artifacts/packages/Release/Shipping/selfsign-ohos-arm64
+              want_selfsign="$(sed -n 's/.*SELFSIGN_SHA256:=\([0-9a-f]*\).*/\1/p' sdk/eng/ohos-install/versions.env | head -1)"
+              got_selfsign="$(sha256sum sdk/artifacts/packages/Release/Shipping/selfsign-ohos-arm64 | cut -d' ' -f1)"
+              [ -n "$want_selfsign" ] && [ "$want_selfsign" = "$got_selfsign" ] || {
+                  echo "::error::selfsign-ohos-arm64 sha256 ($got_selfsign) != SELFSIGN_SHA256 ($want_selfsign); update versions.env when replacing the binary"
+                  exit 1
+              }
+              write_sums sdk/artifacts/packages/Release/Shipping
           fi
-          write_sums sdk/artifacts/packages/Release/Shipping
           gh release create "v$RT_VERSION-openharmony" --repo "${{ github.repository_owner }}/runtime-ohos" \
-            --notes "CI build (workflow_dispatch $BUILDID)" || true
+              --notes "CI build (workflow_dispatch $BUILDID)" || true
           gh release upload "v$RT_VERSION-openharmony" --repo "${{ github.repository_owner }}/runtime-ohos" --clobber \
-            runtime/artifacts/packages/Release/Shipping/* || true
+              runtime/artifacts/packages/Release/Shipping/* || true
           gh release create "v$RT_VERSION-openharmony" --repo "${{ github.repository_owner }}/aspnetcore-ohos" \
-            --notes "CI build (workflow_dispatch $BUILDID)" || true
+              --notes "CI build (workflow_dispatch $BUILDID)" || true
           gh release upload "v$RT_VERSION-openharmony" --repo "${{ github.repository_owner }}/aspnetcore-ohos" --clobber \
-            aspnetcore/artifacts/packages/Release/Shipping/* || true
-          # The SDK band (11.0.100) is shared by patch releases, so the plain
-          # v<SDK_VERSION>-openharmony tag may already be a published GA/servicing
-          # release. Never overwrite an existing dotnet-sdk-* asset: a new SDK
-          # redist uses an -rN release (v11.0.100-openharmony-r4) via the input.
-          SDK_RELEASE_TAG="${SDK_RELEASE_TAG_INPUT:-v$SDK_VERSION-openharmony}"
-          echo "Publishing the sdk redist to $SDK_RELEASE_TAG"
-          existing_sdk=0
-          if gh release view "$SDK_RELEASE_TAG" --repo "${{ github.repository_owner }}/sdk-ohos" >/dev/null 2>&1; then
-            existing_sdk="$(gh release view "$SDK_RELEASE_TAG" --repo "${{ github.repository_owner }}/sdk-ohos" \
-              --json assets --jq '.assets[].name' | grep -c '^dotnet-sdk-' || true)"
+              aspnetcore/artifacts/packages/Release/Shipping/* || true
+          if [ -n "$SDK_TAR" ]; then
+              # The SDK band (11.0.100) is shared by patch releases, so the plain
+              # v<SDK_VERSION>-openharmony tag may already be a published GA/servicing
+              # release. Never overwrite an existing dotnet-sdk-* asset: a new SDK
+              # redist uses an -rN release (v11.0.100-openharmony-r4) via the input.
+              SDK_RELEASE_TAG="${SDK_RELEASE_TAG_INPUT:-v$SDK_VERSION-openharmony}"
+              echo "Publishing the sdk redist to $SDK_RELEASE_TAG"
+              existing_sdk=0
+              if gh release view "$SDK_RELEASE_TAG" --repo "${{ github.repository_owner }}/sdk-ohos" >/dev/null 2>&1; then
+                  existing_sdk="$(gh release view "$SDK_RELEASE_TAG" --repo "${{ github.repository_owner }}/sdk-ohos" \
+                      --json assets --jq '.assets[].name' | grep -c '^dotnet-sdk-' || true)"
+              fi
+              if [ "${existing_sdk:-0}" -gt 0 ]; then
+                  echo "::error::sdk-ohos release $SDK_RELEASE_TAG already contains a dotnet-sdk-* asset; pass sdk_release_tag=v$SDK_VERSION-openharmony-rN for a new SDK redist instead of overwriting a published release"
+                  exit 1
+              fi
+              gh release create "$SDK_RELEASE_TAG" --repo "${{ github.repository_owner }}/sdk-ohos" \
+                  --notes "CI build (workflow_dispatch $BUILDID)" || true
+              gh release upload "$SDK_RELEASE_TAG" --repo "${{ github.repository_owner }}/sdk-ohos" --clobber \
+                  sdk/artifacts/packages/Release/Shipping/* || true
+          else
+              echo "No SDK redist in this run; runtime/aspnetcore releases published only"
           fi
-          if [ "${existing_sdk:-0}" -gt 0 ]; then
-            echo "::error::sdk-ohos release $SDK_RELEASE_TAG already contains a dotnet-sdk-* asset; pass sdk_release_tag=v$SDK_VERSION-openharmony-rN for a new SDK redist instead of overwriting a published release"
-            exit 1
-          fi
-          gh release create "$SDK_RELEASE_TAG" --repo "${{ github.repository_owner }}/sdk-ohos" \
-            --notes "CI build (workflow_dispatch $BUILDID)" || true
-          gh release upload "$SDK_RELEASE_TAG" --repo "${{ github.repository_owner }}/sdk-ohos" --clobber \
-            sdk/artifacts/packages/Release/Shipping/* || true
