@@ -28,10 +28,8 @@ grep -q ': "${AOT_PACKS_VERSION:=11.0.2}"' "$TMP/versions.env" \
     || { echo "FAIL: AOT_PACKS_VERSION not bumped" >&2; cat "$TMP/out.log" >&2; exit 1; }
 
 . "$TMP/versions.env"
-case " $(aot_packs_assets 11.0.2) " in
-    *" $ILLINK "*) ;;
-    *) echo "FAIL: ILLink asset not added to aot_packs_assets" >&2; exit 1 ;;
-esac
+aot_packs_assets 11.0.2 | grep -qx "$ILLINK" \
+    || { echo "FAIL: ILLink asset not added to aot_packs_assets" >&2; exit 1; }
 
 [ "$(aot_pack_sha256 "$ILLINK")" = "$SHA_D" ] \
     || { echo "FAIL: ILLink SHA pin not written" >&2; exit 1; }
