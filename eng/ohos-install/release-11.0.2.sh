@@ -217,8 +217,8 @@ def key(v):
 sys.exit(0 if key(sys.argv[1]) >= key(sys.argv[2]) else 1)
 PY
 then
-    if [ "$FINALIZE_SDK" = 1 ]; then
-        echo "official 11.0.2 metadata is not out yet; checking the SDK release only."
+    if [ "$FINALIZE_SDK" = 1 ] || [ "$VERIFY" = 1 ]; then
+        echo "official 11.0.2 metadata is not out yet; checking the requested releases only."
     else
         echo "11.0.2 is not released yet; nothing to update."
         exit 0
