@@ -34,7 +34,7 @@ for arg in "$@"; do
         --dispatch) DISPATCH=1 ;;
         --verify) VERIFY=1 ;;
         --full) APPLY=1; DISPATCH=1 ;;
-        --validation) VALIDATION=1 ;;
+        --validation) VALIDATION=1; DISPATCH=1 ;;
         -h|--help)
             sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
@@ -196,7 +196,7 @@ repo, target = sys.argv[1:3]
 try:
     d = json.load(sys.stdin)
 except Exception:
-    print("  no v%s-ohos release" % target)
+    print("  no v%s-openharmony release" % target)
     raise SystemExit(0)
 names = [a.get("name", "") for a in d.get("assets", [])]
 need = ("Microsoft.NETCore.App.Runtime.openharmony-arm64" if repo == "runtime-ohos"
