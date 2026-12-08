@@ -547,10 +547,37 @@ jobs:
             --install-dir "$GITHUB_WORKSPACE/sdk/.dotnet" --no-path
           # ILLink.Tasks (built in-tree) runs with rollForward=Major against
           # Microsoft.NETCore.App at VERSION_BAND; no matching release exists yet,
-          # so alias the SDK runtime (local runs do the same).
-          cp -r "$GITHUB_WORKSPACE/runtime/.dotnet/shared/Microsoft.NETCore.App/$BOOTSTRAP_RUNTIME_VERSION" \
-            "$GITHUB_WORKSPACE/runtime/.dotnet/shared/Microsoft.NETCore.App/$VERSION_BAND"
+          # so alias the SDK runtime (local runs do the same). For a pre-release
+          # patch (11.0.2 before its SDK ships), also alias it to RT_VERSION so
+          # the in-tree ILLink tool can run; the official patch runtime
+          # supersedes the alias once installed.
+          for v in "$VERSION_BAND" "$RT_VERSION"; do
+            [ -d "$GITHUB_WORKSPACE/runtime/.dotnet/shared/Microsoft.NETCore.App/$v" ] || \
+              cp -r "$GITHUB_WORKSPACE/runtime/.dotnet/shared/Microsoft.NETCore.App/$BOOTSTRAP_RUNTIME_VERSION" \
+                "$GITHUB_WORKSPACE/runtime/.dotnet/shared/Microsoft.NETCore.App/$v"
+          done
+          # ILLink.Tasks is executed by the dotnet on PATH (the runner's system
+          # SDK), not the repo SDK; alias the system VERSION_BAND runtime to
+          # RT_VERSION for the same pre-release case.
+          SYSTEM_DOTNET="$(dirname "$(command -v dotnet)")"
+          SYSTEM_SRC="$SYSTEM_DOTNET/shared/Microsoft.NETCore.App/$VERSION_BAND"
+          SYSTEM_DST="$SYSTEM_DOTNET/shared/Microsoft.NETCore.App/$RT_VERSION"
+          if [ -d "$SYSTEM_SRC" ] && [ ! -d "$SYSTEM_DST" ]; then
+            sudo mkdir -p "$SYSTEM_DST"
+            sudo cp -r "$SYSTEM_SRC/." "$SYSTEM_DST/"
+          fi
           "$GITHUB_WORKSPACE/runtime/.dotnet/dotnet" --list-runtimes
+          dotnet --list-runtimes
+
+      - name: "Preflight: build tooling runtime for the requested patch"
+        run: |
+          set -euo pipefail
+          if dotnet --list-runtimes 2>/dev/null | grep -q "Microsoft.NETCore.App $RT_VERSION "; then
+            echo "Microsoft.NETCore.App $RT_VERSION is available for ILLink.Tasks"
+            exit 0
+          fi
+          echo "::error title=build tooling runtime missing::Microsoft.NETCore.App $RT_VERSION is not installed; the in-tree ILLink.Tasks tool requests it and the build would fail with MSB6006/exit 150. This is expected before the official $RT_VERSION .NET release. After the release, update BOOTSTRAP_SDK_VERSION/BOOTSTRAP_RUNTIME_VERSION and the host-pack pins in sdk/eng/ohos-install/versions.env, then re-dispatch."
+          exit 1
 
       - name: Install fork Ref pack (has CompositeMLKem etc.)
         run: |
