@@ -27,7 +27,7 @@ on:
         required: true
         default: 'openharmony-arm64'
       upload_release:
-        description: Upload artifacts to the three -ohos GitHub releases (needs OHOS_RELEASE_TOKEN)
+        description: Upload artifacts to the three -openharmony GitHub releases (needs OHOS_RELEASE_TOKEN)
         type: boolean
         default: false
       crossgen2_version:
