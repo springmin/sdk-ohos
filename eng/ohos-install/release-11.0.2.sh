@@ -37,6 +37,11 @@ PREFLIGHT=0
 FINALIZE_SDK=0
 PRINT_DISPATCH=0
 SDK_TAG="${SDK_RELEASE_TAG_11_0_2:-v11.0.102-openharmony}"
+# The upstream SDK patch digit is encoded in the tag: v11.0.102-openharmony
+# (optionally -rN) is SDK 11.0.102. Derive it instead of hardcoding so an
+# upstream bump to 11.0.103 fails the preflight instead of publishing 102.
+SDK_TAG_VERSION="$(printf '%s' "${SDK_TAG#v}" | sed 's/-openharmony.*//')"
+[ -n "$SDK_TAG_VERSION" ] || { echo "ERROR: cannot derive the SDK version from SDK_TAG=$SDK_TAG" >&2; exit 2; }
 SDK_REF="${SDK_REF:-}"
 AOT_MIRROR="${AOT_MIRROR:-}"
 
@@ -153,6 +158,25 @@ preflight() {
             *)   warn "$tag check returned http $code" ;;
         esac
     done
+
+    echo "== upstream SDK patch (release/11.0.1xx) =="
+    up_patch="$(curl -fsSL --retry 2 --connect-timeout 20 --max-time 60 \
+        "https://raw.githubusercontent.com/dotnet/sdk/release/11.0.1xx/eng/Versions.props" 2>/dev/null \
+        | sed -n 's/.*<VersionSDKMinorPatch>\([^<]*\)<\/VersionSDKMinorPatch>.*/\1/p' | head -1)"
+    target_patch="${TARGET##*.}"
+    if [ -n "$up_patch" ] && [ "$up_patch" -ge "$target_patch" ] 2>/dev/null; then
+        expected_sdk="11.0.1$(printf '%02d' "$up_patch")"
+        if [ "$SDK_TAG_VERSION" = "$expected_sdk" ]; then
+            pass "upstream VersionSDKMinorPatch=$up_patch matches SDK $SDK_TAG_VERSION"
+        else
+            fail "upstream VersionSDKMinorPatch=$up_patch implies SDK $expected_sdk, but SDK_TAG=$SDK_TAG (SDK $SDK_TAG_VERSION); create release/ohos-$expected_sdk and pass sdk_release_tag=v$expected_sdk-openharmony"
+        fi
+        if [ "$VALIDATION" != 1 ] && [ "${SDK_REF:-release/ohos-$SDK_TAG_VERSION}" != "release/ohos-$expected_sdk" ]; then
+            fail "SDK_REF=${SDK_REF:-release/ohos-$SDK_TAG_VERSION} does not match the upstream-paired branch release/ohos-$expected_sdk"
+        fi
+    else
+        warn "upstream SDK patch is ${up_patch:-unknown}; the 11.0.2 pairing is not final yet"
+    fi
 
     echo "== release permissions =="
     if [ -n "$TOKEN" ]; then
@@ -328,10 +352,10 @@ except Exception:
     print("  no %s release" % tag)
     raise SystemExit(0)
 names = [a.get("name", "") for a in d.get("assets", [])]
-want = "dotnet-sdk-11.0.102-openharmony-arm64.tar.gz"
+want = f"dotnet-sdk-{sys.argv[2]}-openharmony-arm64.tar.gz"
 print("  tag:", d.get("tag_name"), "assets:", len(names))
 print("  expected sdk tarball:", want if want in names else "MISSING")
-' "$SDK_TAG"
+' "$SDK_TAG" "$SDK_TAG_VERSION"
 fi
 
 if [ "$FINALIZE_SDK" = 1 ]; then
@@ -339,26 +363,26 @@ if [ "$FINALIZE_SDK" = 1 ]; then
     if ! api GET "/repos/$OWNER/sdk-ohos/releases/tags/$SDK_TAG" \
         | python3 -c '
 import json, sys
-tag = sys.argv[1]
+tag, sdk_version = sys.argv[1:3]
 try:
     d = json.load(sys.stdin)
 except Exception:
     print("  no %s release" % tag)
     raise SystemExit(1)
 names = [a.get("name", "") for a in d.get("assets", [])]
-want = "dotnet-sdk-11.0.102-openharmony-arm64.tar.gz"
+want = f"dotnet-sdk-{sdk_version}-openharmony-arm64.tar.gz"
 if want not in names:
     print("  %s is missing %s" % (tag, want))
     raise SystemExit(1)
 print("  %s has %s" % (tag, want))
-' "$SDK_TAG"
+' "$SDK_TAG" "$SDK_TAG_VERSION"
     then
         echo "SDK release not ready; nothing to finalize." >&2
         exit 1
     fi
-    python3 - "$VERSIONS" "$SDK_TAG" <<'PY'
+    python3 - "$VERSIONS" "$SDK_TAG" "$SDK_TAG_VERSION" <<'PY'
 import re, sys
-path, tag = sys.argv[1:3]
+path, tag, sdk_version = sys.argv[1:4]
 text = open(path, encoding="utf-8").read()
 def set_default(name, value):
     global text
@@ -366,7 +390,7 @@ def set_default(name, value):
     if n != 1:
         raise SystemExit(f"pin not found: {name}")
 set_default("SDK_RELEASE_TAG", tag)
-set_default("SDK_VERSION", "11.0.102")
+set_default("SDK_VERSION", sdk_version)
 open(path, "w", encoding="utf-8").write(text)
 print("updated", path)
 PY
