@@ -298,7 +298,12 @@ PY
 fi
 
 if [ "$DISPATCH" = 1 ]; then
-    BODY="$(make_payload)"
+    # make_payload sets PAYLOAD_* for the caller; a command substitution would
+    # run it in a subshell and lose them. Capture the JSON via a file instead.
+    PAYLOAD_FILE="$(mktemp)"
+    make_payload > "$PAYLOAD_FILE"
+    BODY="$(cat "$PAYLOAD_FILE")"
+    rm -f "$PAYLOAD_FILE"
     SKIP_SDK="$PAYLOAD_SKIP"
     UPLOAD_RELEASE="$PAYLOAD_UPLOAD"
     if [ "$VALIDATION" != 1 ]; then
