@@ -11,6 +11,10 @@ on:
         description: "Local ohos-workload checkout on the runner"
         required: false
         default: "/storage/Users/currentUser/Sources/ohos-workload"
+      dotnet_root:
+        description: "Installed .NET root for the gate"
+        required: false
+        default: "/storage/Users/currentUser/dotnet-11.0.101"
   push:
     paths:
       - '.github/workflows/ohos-msbuild-gate.yml'
@@ -28,6 +32,15 @@ jobs:
       DOTNET_NOLOGO: "1"
       MSBUILDDISABLENODEREUSE: "0"
     steps:
+      - name: Use the release SDK root
+        env:
+          DOTNET_ROOT_INPUT: ${{ inputs.dotnet_root }}
+        run: |
+          root="${DOTNET_ROOT_INPUT:-/storage/Users/currentUser/dotnet-11.0.101}"
+          echo "DOTNET_ROOT=$root" >> "$GITHUB_ENV"
+          echo "PATH=$root:$PATH" >> "$GITHUB_ENV"
+          echo "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1" >> "$GITHUB_ENV"
+
       - name: Check out ohos-workload
         env:
           WORKLOAD_SOURCE: ${{ inputs.workload_source }}
