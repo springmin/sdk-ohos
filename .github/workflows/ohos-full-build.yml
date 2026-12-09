@@ -557,9 +557,13 @@ jobs:
             --install-dir "$GITHUB_WORKSPACE/sdk/.dotnet" --no-path
           # ILLink.Tasks (built in-tree) runs with rollForward=Major against
           # Microsoft.NETCore.App at VERSION_BAND; no matching release exists yet,
-          # so alias the SDK runtime (local runs do the same).
-          cp -r "$GITHUB_WORKSPACE/runtime/.dotnet/shared/Microsoft.NETCore.App/$BOOTSTRAP_RUNTIME_VERSION" \
-            "$GITHUB_WORKSPACE/runtime/.dotnet/shared/Microsoft.NETCore.App/$VERSION_BAND"
+          # so alias the SDK runtime (local runs do the same). Skip the copy when
+          # the bootstrap and product bands are the same: copying a directory
+          # into itself fails on the release (VERSION_BAND=11.0.1) line.
+          if [ "$BOOTSTRAP_RUNTIME_VERSION" != "$VERSION_BAND" ]; then
+            cp -r "$GITHUB_WORKSPACE/runtime/.dotnet/shared/Microsoft.NETCore.App/$BOOTSTRAP_RUNTIME_VERSION" \
+              "$GITHUB_WORKSPACE/runtime/.dotnet/shared/Microsoft.NETCore.App/$VERSION_BAND"
+          fi
           "$GITHUB_WORKSPACE/runtime/.dotnet/dotnet" --list-runtimes
 
       - name: Install fork Ref pack (has CompositeMLKem etc.)
