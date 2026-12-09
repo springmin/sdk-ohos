@@ -102,9 +102,6 @@ jobs:
       # pass the new digest via the dotnet_install_sha256 input (or edit here).
       # Measured 2026-09-21 from https://dot.net/v1/dotnet-install.sh.
       DOTNET_INSTALL_SHA256: ${{ inputs.dotnet_install_sha256 || '082f7685e156738a1b2e2ed8381a621870d4ce8e8c59278034556f05c186eb2e' }}
-      # dnceng dotnet11 host runtime pack 11.0.0-rc.1.26420.103 is immutable on
-      # the feed; measured 2026-09-21 from the flat2 URL.
-      HOST_PACK_DNCENG_DOTNET11_SHA256: '9ad5bb3b9b72646c952b583a4a8c6097967aadd3697045e4433e864301285d66'
     steps:
       - name: Checkout sdk-ohos (scripts + selfsign)
         uses: actions/checkout@v4
