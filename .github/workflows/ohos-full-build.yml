@@ -587,6 +587,12 @@ jobs:
           fi
           "$GITHUB_WORKSPACE/runtime/.dotnet/dotnet" --list-runtimes
           dotnet --list-runtimes
+          # Use the bootstrap SDK for every later step, including the
+          # in-tree ILLink.Tasks host and the tooling-runtime preflight.
+          {
+            echo "DOTNET_ROOT=$GITHUB_WORKSPACE/runtime/.dotnet"
+            echo "PATH=$GITHUB_WORKSPACE/runtime/.dotnet:$PATH"
+          } >> "$GITHUB_ENV"
 
       - name: "Preflight: build tooling runtime for the requested patch"
         run: |
