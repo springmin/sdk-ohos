@@ -576,6 +576,15 @@ jobs:
             sudo mkdir -p "$SYSTEM_DST"
             sudo cp -r "$SYSTEM_SRC/." "$SYSTEM_DST/"
           fi
+          # The official patch runtime may be newer than the runner's band
+          # runtime, or the band source may be absent. Seed the system dotnet
+          # from the bootstrap SDK (which has RT_VERSION) so the in-tree
+          # ILLink.Tasks host resolves it.
+          BOOTSTRAP_RUNTIME="$GITHUB_WORKSPACE/runtime/.dotnet/shared/Microsoft.NETCore.App/$RT_VERSION"
+          if [ ! -d "$SYSTEM_DST" ] && [ -d "$BOOTSTRAP_RUNTIME" ]; then
+            sudo mkdir -p "$SYSTEM_DST"
+            sudo cp -r "$BOOTSTRAP_RUNTIME/." "$SYSTEM_DST/"
+          fi
           "$GITHUB_WORKSPACE/runtime/.dotnet/dotnet" --list-runtimes
           dotnet --list-runtimes
 
