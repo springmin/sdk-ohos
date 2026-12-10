@@ -92,4 +92,6 @@ tarball digest.
 - Final static OpenSSL layout: `/storage/Users/currentUser/ohos-aot-static-openssl-11.0.1-3.6.5`
 - MTP `48344827047`, JIT `48441311714`, NativeAOT `48441809049`,
   installer clean install `48440276613`, official installer URL install + JIT
-  `48463697049`, AOT with OpenSSL 3.6.5 static libs `48443097169`.
+  `48463697049`, AOT with OpenSSL 3.6.5 static libs `48443097169`,
+  MTP on the installer root `48466138056`, guarded validation build
+  `48466137691`, weekly release smoke `48468043076`.
