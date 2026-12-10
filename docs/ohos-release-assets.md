@@ -23,9 +23,11 @@ after the release branch missed the 3.6.5 pin.
    tags remain download-only.
 5. **Workload versions do not repeat.** `1.0.7` belongs to .NET 11.0.1; the
    next 11.0.x cycle uses `1.0.8` or later, even when the SDK band is unchanged.
-6. **Toolchain minimum.** `OPENSSL_VERSION` must be at least `3.6.5` on an
-   11.0.x release branch. The runtime, SDK tarball and NativeAOT pack must all
-   embed that version.
+6. **Toolchain minimum.** `OPENSSL_VERSION` must be a supported LTS line on
+   an 11.0.x release branch. Since 2026-12-10 the 11.0.x line uses `3.5.10`
+   (LTS, supported to 2030-04-08). The short-lived 3.6 line reached EOL on
+   2026-11-01 and must not be used for new builds. The runtime, SDK tarball and
+   NativeAOT pack must all embed the pinned version.
 
 ## Release checklist
 
@@ -36,7 +38,7 @@ sh eng/ohos-install/check-ohos-toolchain.sh
 # 2. build / publish runtime + aspnetcore + SDK + AOT + workload
 #    (ohos-full-build / ohos-workload-bundle)
 
-# 3. built-artifact guard (runtime tarball actually embeds OpenSSL 3.6.5)
+# 3. built-artifact guard (runtime tarball embeds the pinned OpenSSL)
 sh eng/ohos-install/check-ohos-toolchain.sh \
     --runtime-tarball runtime/artifacts/packages/Release/Shipping/dotnet-runtime-*.tar.gz
 
@@ -46,7 +48,7 @@ sh eng/ohos-install/check-ohos-toolchain.sh \
 sh eng/ohos-install/audit-release-assets.sh
 
 # 6. device matrix on the final install root
-#    MTP gate + hello-web JIT + hello-web NativeAOT (static OpenSSL 3.6.5)
+#    MTP gate + hello-web JIT + hello-web NativeAOT (static OpenSSL)
 ```
 
 The audit must pass before the release is announced. `--no-pins` is only for
@@ -59,7 +61,7 @@ Build the OpenSSL archives first, then the direct crypto archive:
 
 ```sh
 runtime-ohos/scripts/build-ohos-openssl-static.sh \
-    --version 3.6.5 \
+    --version 3.5.10 \
     --ndk /path/to/ohos-sdk \
     --out-dir /path/to/openssl-static
 
@@ -71,7 +73,7 @@ runtime-ohos/scripts/build-ohos-aot-static-openssl.sh \
 
 Then publish the app with `OpenHarmonyStaticOpenSsl=true` and
 `OpenHarmonyStaticOpenSslDir=/path/to/ohos-aot-static-openssl`. The helper
-accepts `--source-tarball` for offline builds and pins the OpenSSL 3.6.5
+accepts `--source-tarball` for offline builds and pins the OpenSSL 3.5.10
 tarball digest.
 
 ## Archive and retention
