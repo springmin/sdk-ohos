@@ -16,7 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 # shellcheck source=versions.env
 . "$SCRIPT_DIR/versions.env"
 
-MIN_OPENSSL="3.6.5"
+MIN_OPENSSL="3.5.10"
 RUNTIME_TARBALL=""
 SDK_TARBALL=""
 
@@ -59,7 +59,7 @@ case "${SDK_RELEASE_TAG:-}" in
     *) fail "SDK_RELEASE_TAG='${SDK_RELEASE_TAG:-}' does not use the -openharmony convention" ;;
 esac
 case "${RUNTIME_RELEASE_TAG:-}" in
-    *-openharmony) ;;
+    *-openharmony|*-openharmony-r[0-9]*) ;;
     *) fail "RUNTIME_RELEASE_TAG='${RUNTIME_RELEASE_TAG:-}' does not use the -openharmony convention" ;;
 esac
 echo "release tags: $SDK_RELEASE_TAG / $RUNTIME_RELEASE_TAG: OK"

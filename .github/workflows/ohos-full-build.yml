@@ -30,6 +30,18 @@ on:
         description: Upload artifacts to the three -ohos GitHub releases (needs OHOS_RELEASE_TOKEN)
         type: boolean
         default: false
+      sdk_release_tag:
+        description: sdk-ohos release tag (empty = v<SDK_VERSION>-ohos; use -openharmony-rN for a distribution refresh)
+        required: false
+        default: ''
+      runtime_release_tag:
+        description: runtime-ohos release tag (empty = v<RT_VERSION>-ohos; use -openharmony-rN for a distribution refresh)
+        required: false
+        default: ''
+      aspnetcore_release_tag:
+        description: aspnetcore-ohos release tag (empty = v<RT_VERSION>-ohos; use -openharmony-rN for a distribution refresh)
+        required: false
+        default: ''
       crossgen2_version:
         description: Stock crossgen2 version for R2R CoreLib (empty uses versions.env)
         required: false
@@ -719,15 +731,22 @@ jobs:
               --notes "NativeAOT runtime pack and ILCompiler for .NET $RT_VERSION (openharmony-arm64), built by ohos-full-build run ${{ github.run_id }}."
           gh release upload "$tag" --repo "${{ github.repository_owner }}/sdk-ohos" aot-release/*.nupkg aot-release/SHA256SUMS --clobber
 
-      - name: Publish to -ohos releases
+      - name: Publish the runtime, aspnetcore and sdk releases
         if: inputs.upload_release
         env:
           GH_TOKEN: ${{ secrets.OHOS_RELEASE_TOKEN }}
+          SDK_RELEASE_TAG_INPUT: ${{ inputs.sdk_release_tag }}
+          RUNTIME_RELEASE_TAG_INPUT: ${{ inputs.runtime_release_tag }}
+          ASPNETCORE_RELEASE_TAG_INPUT: ${{ inputs.aspnetcore_release_tag }}
         run: |
           set -euo pipefail
           RT_VERSION=$(ls runtime/artifacts/packages/Release/Shipping/Microsoft.NETCore.App.Ref.*.nupkg | grep -vE 'symbols|\.dev\.' | sed 's/.*Ref\.//; s/\.nupkg//' | sort -u | tail -1)
           SDK_TAR=$(ls sdk/artifacts/packages/Release/Shipping/dotnet-sdk-*-openharmony-arm64.tar.gz | head -1)
           SDK_VERSION=$(basename "$SDK_TAR" | sed 's/dotnet-sdk-//; s/-openharmony-arm64\.tar\.gz//')
+          SDK_RELEASE_TAG="${SDK_RELEASE_TAG_INPUT:-v$SDK_VERSION-ohos}"
+          RUNTIME_RELEASE_TAG="${RUNTIME_RELEASE_TAG_INPUT:-v$RT_VERSION-ohos}"
+          ASPNETCORE_RELEASE_TAG="${ASPNETCORE_RELEASE_TAG_INPUT:-v$RT_VERSION-ohos}"
+          echo "Publishing runtime to $RUNTIME_RELEASE_TAG, aspnetcore to $ASPNETCORE_RELEASE_TAG"
           echo "Publishing runtime/aspnetcore at $RT_VERSION, sdk redist at $SDK_VERSION"
           gh auth status
           # Publish SHA256SUMS next to the assets (C2/C6 follow-up): installers
@@ -754,15 +773,15 @@ jobs:
             }
           fi
           write_sums sdk/artifacts/packages/Release/Shipping
-          gh release create "v$RT_VERSION-ohos" --repo "${{ github.repository_owner }}/runtime-ohos" \
+          gh release create "$RUNTIME_RELEASE_TAG" --repo "${{ github.repository_owner }}/runtime-ohos" \
             --notes "CI build (workflow_dispatch $BUILDID)" || true
-          gh release upload "v$RT_VERSION-ohos" --repo "${{ github.repository_owner }}/runtime-ohos" --clobber \
+          gh release upload "$RUNTIME_RELEASE_TAG" --repo "${{ github.repository_owner }}/runtime-ohos" --clobber \
             runtime/artifacts/packages/Release/Shipping/* || true
-          gh release create "v$RT_VERSION-ohos" --repo "${{ github.repository_owner }}/aspnetcore-ohos" \
+          gh release create "$ASPNETCORE_RELEASE_TAG" --repo "${{ github.repository_owner }}/aspnetcore-ohos" \
             --notes "CI build (workflow_dispatch $BUILDID)" || true
-          gh release upload "v$RT_VERSION-ohos" --repo "${{ github.repository_owner }}/aspnetcore-ohos" --clobber \
+          gh release upload "$ASPNETCORE_RELEASE_TAG" --repo "${{ github.repository_owner }}/aspnetcore-ohos" --clobber \
             aspnetcore/artifacts/packages/Release/Shipping/* || true
-          gh release create "v$SDK_VERSION-ohos" --repo "${{ github.repository_owner }}/sdk-ohos" \
+          gh release create "$SDK_RELEASE_TAG" --repo "${{ github.repository_owner }}/sdk-ohos" \
             --notes "CI build (workflow_dispatch $BUILDID)" || true
-          gh release upload "v$SDK_VERSION-ohos" --repo "${{ github.repository_owner }}/sdk-ohos" --clobber \
+          gh release upload "$SDK_RELEASE_TAG" --repo "${{ github.repository_owner }}/sdk-ohos" --clobber \
             sdk/artifacts/packages/Release/Shipping/* || true
