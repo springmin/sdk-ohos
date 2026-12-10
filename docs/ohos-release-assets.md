@@ -118,3 +118,9 @@ tarball digest.
   WebSocket echo).
 - Build `sdk-ohos` run `48635032453`; workload `ohos-workload` run
   `48645214508`; AOT mirror `sdk-ohos` run `48645224997`.
+
+## Security follow-ups
+
+- [Security support policy](ohos-security-policy.md)
+- [OpenSSL CVE runbook](ohos-openssl-cve-runbook.md)
+- Long-term OpenSSL roadmap: https://github.com/springmin/runtime-ohos/blob/feature/openharmony/docs/plans/2026-12-11-ohos-openssl-longterm-roadmap.md
