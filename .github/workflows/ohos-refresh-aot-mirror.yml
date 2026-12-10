@@ -1,0 +1,81 @@
+name: ohos-refresh-aot-mirror
+
+# Refresh the aot-packs-<version> mirror from a runtime release, preserving the
+# ILLink.Tasks asset and backing up the previous mirror. Used by the 11.0.1 r4
+# refresh so the AOT packs match the OpenSSL 3.5.10 runtime without rebuilding
+# (the runtime build already produced them).
+on:
+  workflow_dispatch:
+    inputs:
+      runtime_tag:
+        description: runtime-ohos release tag that carries the AOT packs
+        required: true
+        default: 'v11.0.1-openharmony-r4'
+      mirror_tag:
+        description: sdk-ohos AOT mirror tag to refresh
+        required: true
+        default: 'aot-packs-11.0.1'
+      backup_tag:
+        description: backup tag for the previous mirror assets (empty disables)
+        required: false
+        default: 'aot-packs-11.0.1-3.6.5'
+      version:
+        description: runtime version in the asset names
+        required: true
+        default: '11.0.1'
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ secrets.OHOS_RELEASE_TOKEN }}
+      OWNER: ${{ github.repository_owner }}
+      RUNTIME_TAG: ${{ inputs.runtime_tag }}
+      MIRROR_TAG: ${{ inputs.mirror_tag }}
+      BACKUP_TAG: ${{ inputs.backup_tag }}
+      RT_VERSION: ${{ inputs.version }}
+    steps:
+      - name: Download the current mirror (backup + ILLink)
+        run: |
+          set -euo pipefail
+          mkdir -p old new
+          gh release download "$MIRROR_TAG" --repo "$OWNER/sdk-ohos" -D old --clobber
+          ls -l old
+          if [ -n "${BACKUP_TAG:-}" ]; then
+            gh release view "$BACKUP_TAG" --repo "$OWNER/sdk-ohos" >/dev/null 2>&1 || \
+              gh release create "$BACKUP_TAG" --repo "$OWNER/sdk-ohos" \
+                --title "OpenHarmony NativeAOT packs $RT_VERSION (backup)" \
+                --notes "Backup of $MIRROR_TAG before the 11.0.1 r4 OpenSSL 3.5.10 refresh."
+            gh release upload "$BACKUP_TAG" --repo "$OWNER/sdk-ohos" old/*.nupkg old/SHA256SUMS --clobber
+          fi
+          cp old/Microsoft.NET.ILLink.Tasks.*.nupkg new/
+
+      - name: Download the r4 AOT packs
+        run: |
+          set -euo pipefail
+          for asset in \
+            "Microsoft.NETCore.App.Runtime.NativeAOT.openharmony-arm64.$RT_VERSION.nupkg" \
+            "Microsoft.DotNet.ILCompiler.$RT_VERSION.nupkg" \
+            "runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler.$RT_VERSION.nupkg" \
+            "runtime.linux-x64.Microsoft.DotNet.ILCompiler.$RT_VERSION.nupkg"; do
+            gh release download "$RUNTIME_TAG" --repo "$OWNER/runtime-ohos" \
+              --pattern "$asset" -D new --clobber
+          done
+          ls -l new
+
+      - name: Verify and publish the refreshed mirror
+        run: |
+          set -euo pipefail
+          cd new
+          sha256sum *.nupkg > SHA256SUMS
+          cat SHA256SUMS
+          cd ..
+          for asset in $(gh release view "$MIRROR_TAG" --repo "$OWNER/sdk-ohos" --json assets --jq '.assets[].name'); do
+            gh release delete-asset "$MIRROR_TAG" "$asset" --repo "$OWNER/sdk-ohos" -y || true
+          done
+          gh release upload "$MIRROR_TAG" --repo "$OWNER/sdk-ohos" new/* --clobber
+          gh release view "$MIRROR_TAG" --repo "$OWNER/sdk-ohos" --json assets --jq '.assets[] | "\(.name) \(.size)"'
