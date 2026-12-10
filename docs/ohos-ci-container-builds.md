@@ -70,7 +70,7 @@ device and reproducible. Updated after the .NET 11 + MAUI 11.0.10 GA freeze
     lists the BCL runtime packs at 11.0.1; the stock linux-x64 SDK 11.0.100
     requests 11.0.0 (and SDK 11.0.101 is not published for linux-x64). The
     container hap jobs therefore install workload **1.0.0**; the clean-machine
-    gate installs **1.0.1** (the `v11.0.101-openharmony-r2` arm64 SDK is the 11.0.1 app
+    gate installs **1.0.1** (the `v11.0.101-openharmony-r3` arm64 SDK is the 11.0.1 app
     vehicle). `-p:RuntimeFrameworkVersion=11.0.1` is not a fix: it also retargets
     the OpenHarmony runtime pack (which is 1.0.0).
 12. **The 60 MB AOT artifact is unreliable over the GitHub API on the runner.**

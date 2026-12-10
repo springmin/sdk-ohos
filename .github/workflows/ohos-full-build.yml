@@ -376,6 +376,9 @@ jobs:
             python3 python3-pip curl git llvm make perl \
             libicu-dev libssl-dev zlib1g-dev >/dev/null
 
+      - name: Check the OpenSSL/toolchain pins
+        run: sh sdk/eng/ohos-install/check-ohos-toolchain.sh
+
       - name: Resolve CI-env checksums (verified downloads + cache key)
         id: env-digests
         env:
@@ -637,6 +640,13 @@ jobs:
           grep -aE "crossgen2 probe|framework R2R|aspnetcore R2R|in-tree R2R|PGO mibc|re-versioning host pack" /tmp/build.log | tail -40 || true
           exit $rc
 
+      - name: Verify the built runtime embeds OpenSSL 3.6.5
+        run: |
+          set -euo pipefail
+          tb="$(ls runtime/artifacts/packages/Release/Shipping/dotnet-runtime-*.tar.gz | head -1)"
+          [ -n "$tb" ] || { echo "::error::runtime tarball missing"; exit 1; }
+          sh sdk/eng/ohos-install/check-ohos-toolchain.sh --runtime-tarball "$tb"
+
       - name: Save runtime stage cache
         # Save after a successful build. Both saves run before the artifact
         # upload; only a green build reaches them (a failed build step stops the
@@ -871,3 +881,9 @@ jobs:
           else
               echo "No SDK redist in this run; runtime/aspnetcore releases published only"
           fi
+
+      - name: Audit the published release digests
+        if: inputs.upload_release
+        env:
+          GH_TOKEN: ${{ secrets.OHOS_RELEASE_TOKEN }}
+        run: sh sdk/eng/ohos-install/audit-release-assets.sh --no-pins
