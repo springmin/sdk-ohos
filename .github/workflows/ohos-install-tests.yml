@@ -79,3 +79,7 @@ jobs:
       - name: Full-build static shim replacement
         if: ${{ !cancelled() }}
         run: sh eng/ohos-install/tests/test-fullbuild-shim-replace.sh
+
+      - name: OpenSSL PIC guard
+        if: ${{ !cancelled() }}
+        run: sh eng/ohos-install/tests/test-openssl-pic-guard.sh

@@ -1,0 +1,74 @@
+name: ohos-crypto-gate
+
+# Parallel OpenSSL crypto gate for a built OpenHarmony .NET root.
+#
+# The 11.0.1 r4-r7 candidates shipped a static shim built from a `no-shared`
+# OpenSSL (no OPENSSL_PIC) and double-freed under parallel RSA keygen +
+# ExportSubjectPublicKeyInfo. This gate fails if the shim lacks OPENSSL_PIC or
+# if exportpar/keygenpar/x509par/TLS regress.
+on:
+  workflow_dispatch:
+    inputs:
+      dotnet_root:
+        description: Installed .NET root to probe (SDK or runtime root)
+        required: true
+        default: '/storage/Users/currentUser/dotnet-11.0.101-r8'
+      workers:
+        description: Parallel workers for the probe matrix
+        required: true
+        default: '8'
+      iterations:
+        description: Iterations per worker
+        required: true
+        default: '8'
+      tls_url:
+        description: HTTPS endpoint for the system-CA TLS probe
+        required: false
+        default: 'https://api.github.com/'
+
+permissions:
+  contents: read
+
+jobs:
+  crypto:
+    name: parallel crypto + TLS
+    runs-on: [self-hosted, openharmony, ohos-arm64]
+    timeout-minutes: 30
+    steps:
+      - name: Check out the gate
+        uses: actions/checkout@v4
+
+      - name: Run the probes
+        env:
+          DOTNET_ROOT_INPUT: ${{ inputs.dotnet_root }}
+          WORKERS: ${{ inputs.workers }}
+          ITERATIONS: ${{ inputs.iterations }}
+          TLS_URL: ${{ inputs.tls_url }}
+        run: |
+          set -euo pipefail
+          root="${DOTNET_ROOT_INPUT:-/storage/Users/currentUser/dotnet-11.0.101}"
+          export DOTNET_ROOT="$root"
+          export PATH="$root:$PATH"
+          export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
+          echo "root=$root"
+          dotnet --version
+          sh eng/ohos-install/tests/crypto-probes/run-crypto-probes.sh \
+            --dotnet-root "$root" \
+            --workers "$WORKERS" \
+            --iterations "$ITERATIONS" \
+            --tls-url "$TLS_URL"
+
+      - name: Summarize
+        if: always()
+        env:
+          DOTNET_ROOT_INPUT: ${{ inputs.dotnet_root }}
+        run: |
+          shim="$DOTNET_ROOT_INPUT/shared/Microsoft.NETCore.App/11.0.1/libSystem.Security.Cryptography.Native.OpenSsl.so"
+          {
+            echo "### Crypto gate"
+            echo
+            echo '```'
+            strings "$shim" 2>/dev/null | grep -m1 'OpenSSL 3' || true
+            strings "$shim" 2>/dev/null | grep -m1 '^$compiler:' || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
