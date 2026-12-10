@@ -28,6 +28,11 @@ after the release branch missed the 3.6.5 pin.
    (LTS, supported to 2030-04-08). The short-lived 3.6 line reached EOL on
    2026-11-01 and must not be used for new builds. The runtime, SDK tarball and
    NativeAOT pack must all embed the pinned version.
+7. **PIC-safe OpenSSL.** Build OpenSSL with `shared` (which defines
+   `OPENSSL_PIC`) and link the **static** `libssl.a`/`libcrypto.a`. A
+   `no-shared` build corrupts the static shim under parallel RSA keygen /
+   `ExportSubjectPublicKeyInfo` (jemalloc double free). The release gate must
+   run the parallel crypto probes against the published shim.
 
 ## Release checklist
 
@@ -97,3 +102,17 @@ tarball digest.
   `48463697049`, AOT with OpenSSL 3.6.5 static libs `48443097169`,
   MTP on the installer root `48466138056`, guarded validation build
   `48466137691`, weekly release smoke `48468043076`.
+
+## 11.0.1 r8 evidence (2026-12-10)
+
+- OpenSSL 3.5.10 LTS, built `shared no-tests -fPIC` (compiler line carries
+  `-DOPENSSL_PIC`); the shim links the static archives and is lock-free.
+- Runtime `v11.0.1-openharmony-r8`, ASP.NET Core `v11.0.1-openharmony-r8`,
+  SDK `v11.0.101-openharmony-r8`, workload `1.0.12`.
+- Published shim: `exportpar 2 8` 3/3, `exportpar 8 8` 2/2, `keygenpar 2 4`
+  2/2, `x509par 8` 2/2 — twice (16/16); TLS 1.3 + system CA pass.
+- MTP (local, 2/2), Kestrel JIT (host), release audit PASS.
+- NativeAOT HAP built, static-archive linked, signed and installed; the runtime
+  start was blocked by the locked test device (`aa start` 10106102).
+- Build `sdk-ohos` run `48635032453`; workload `ohos-workload` run
+  `48645214508`; AOT mirror `sdk-ohos` run `48645224997`.
