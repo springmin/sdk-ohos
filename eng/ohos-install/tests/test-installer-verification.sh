@@ -46,6 +46,12 @@ installer_tests() {
         *) fail "the pinned SDK release resolves with an anchored digest: $out" ;;
     esac
 
+    out="$(resolve_choice runtime; printf '%s' "$RESOLVED_URL")"
+    case "$out" in
+        *"/$RUNTIME_RELEASE_TAG/"*) pass "the runtime resolves through RUNTIME_RELEASE_TAG" ;;
+        *) fail "the runtime ignored RUNTIME_RELEASE_TAG: $out" ;;
+    esac
+
     out="$(resolve_choice http://mirror.example/x.tar.gz 2>&1)"; rc=$?
     expect_rc "$rc" 1 "http:// is refused" "$out"
     expect_msg "$out" "insecure http://" "the http refusal is explained"
