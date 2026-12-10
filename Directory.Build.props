@@ -35,9 +35,11 @@
   </PropertyGroup>
 
   <!--
-    openharmony has no NativeAOT toolchain in this build: the vendored NativeAotSupported.props
-    (eng/common/native) does not reject it. Without this override, dotnet-aot would restore
-    openharmony runtime packs that do not exist (NETSDK1203). linux-musl stays enabled.
+    Downstream-only: the OpenHarmony build has no host NativeAOT toolchain for the SDK
+    tools. NativeAotSupported.props keys off TargetOS, which is linux in this cross
+    build, so gate on OSName here. The SDK packaging also passes PublishAot=false for
+    dn/dotnet-aot; upstream keeps PublishAot=true and will need an OpenHarmony host
+    ILCompiler before this can be removed. linux-musl stays enabled.
   -->
   <PropertyGroup>
     <NativeAotSupported Condition="'$(OSName)' == 'openharmony'">false</NativeAotSupported>
