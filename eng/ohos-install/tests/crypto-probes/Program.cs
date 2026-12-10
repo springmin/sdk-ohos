@@ -20,8 +20,13 @@ static class Program
     static int Main(string[] args)
     {
         string mode = args.Length > 0 ? args[0] : "all";
-        int workers = args.Length > 1 ? int.Parse(args[1]) : 8;
-        int iterations = args.Length > 2 ? int.Parse(args[2]) : 8;
+        int workers = 8;
+        int iterations = 8;
+        if (mode is not "tls" and not "info")
+        {
+            if (args.Length > 1 && int.TryParse(args[1], out int w)) workers = w;
+            if (args.Length > 2 && int.TryParse(args[2], out int n)) iterations = n;
+        }
         int rc;
         try
         {
