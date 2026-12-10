@@ -1,0 +1,63 @@
+# OpenHarmony release asset freeze
+
+This is the policy for .NET 11.0.x OpenHarmony releases. It exists because a
+rebuild changes tarball/nupkg SHAs even when the source is identical (build IDs,
+timestamps), and because the 11.0.1 release initially shipped OpenSSL 3.3.1
+after the release branch missed the 3.6.5 pin.
+
+## Rules
+
+1. **One build, one gate, then freeze.** Build runtime/ASP.NET Core, the SDK,
+   the workload bundle and the AOT mirror once; run MTP + JIT + NativeAOT on
+   the resulting install root; then publish and do not rebuild.
+2. **Pins follow the bytes.** Update `eng/ohos-install/versions.env` with the
+   exact digests of the assets that were just published. `RUNTIME_TARBALL_SHA256`,
+   `SDK_TARBALL_SHA256`, `WORKLOAD_BUNDLE_SHA256`, `SELFSIGN_SHA256` and the
+   `aot_pack_sha256` entries are release data, not build inputs.
+3. **SDK releases are immutable.** Once a `dotnet-sdk-*` asset exists, a refresh
+   uses a `-rN` tag (`v11.0.101-openharmony-r3`), never an overwrite. Runtime,
+   ASP.NET Core, workload and AOT mirrors may be replaced only during the same
+   coordinated refresh, before the release is announced.
+4. **Tags point at the final source.** After the refresh, force the release tag
+   to the release-branch commit that carries the final pins. Historical `-ohos`
+   tags remain download-only.
+5. **Workload versions do not repeat.** `1.0.7` belongs to .NET 11.0.1; the
+   next 11.0.x cycle uses `1.0.8` or later, even when the SDK band is unchanged.
+6. **Toolchain minimum.** `OPENSSL_VERSION` must be at least `3.6.5` on an
+   11.0.x release branch. The runtime, SDK tarball and NativeAOT pack must all
+   embed that version.
+
+## Release checklist
+
+```sh
+# 1. source pin guard (before the build)
+sh eng/ohos-install/check-ohos-toolchain.sh
+
+# 2. build / publish runtime + aspnetcore + SDK + AOT + workload
+#    (ohos-full-build / ohos-workload-bundle)
+
+# 3. built-artifact guard (runtime tarball actually embeds OpenSSL 3.6.5)
+sh eng/ohos-install/check-ohos-toolchain.sh \
+    --runtime-tarball runtime/artifacts/packages/Release/Shipping/dotnet-runtime-*.tar.gz
+
+# 4. publish, then update versions.env with the new digests
+
+# 5. release audit (pins + AOT/runtime cross-check)
+sh eng/ohos-install/audit-release-assets.sh
+
+# 6. device matrix on the final install root
+#    MTP gate + hello-web JIT + hello-web NativeAOT (static OpenSSL 3.6.5)
+```
+
+The audit must pass before the release is announced. `--no-pins` is only for
+the CI step that runs before the manual pin update; it still checks that the
+AOT mirror and runtime release carry the same NativeAOT/ILCompiler assets.
+
+## 11.0.1 evidence
+
+- Final install root: `/storage/Users/currentUser/dotnet-11.0.101-final`
+- Final AOT feed: `/storage/Users/currentUser/ohos-aot-feed-11.0.1-final-r3`
+- Final static OpenSSL layout: `/storage/Users/currentUser/ohos-aot-static-openssl-11.0.1-3.6.5`
+- MTP `48344827047`, JIT `48441311714`, NativeAOT `48441809049`,
+  installer clean install `48440276613`, AOT with OpenSSL 3.6.5 static libs
+  `48443097169`.
