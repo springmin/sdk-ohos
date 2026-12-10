@@ -59,5 +59,5 @@ AOT mirror and runtime release carry the same NativeAOT/ILCompiler assets.
 - Final AOT feed: `/storage/Users/currentUser/ohos-aot-feed-11.0.1-final-r3`
 - Final static OpenSSL layout: `/storage/Users/currentUser/ohos-aot-static-openssl-11.0.1-3.6.5`
 - MTP `48344827047`, JIT `48441311714`, NativeAOT `48441809049`,
-  installer clean install `48440276613`, AOT with OpenSSL 3.6.5 static libs
-  `48443097169`.
+  installer clean install `48440276613`, official installer URL install + JIT
+  `48463697049`, AOT with OpenSSL 3.6.5 static libs `48443097169`.
