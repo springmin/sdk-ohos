@@ -1,4 +1,6 @@
 # .NET for OpenHarmony — 安装指南
+> 诊断码说明：[docs/ohos-diagnostics.md](../../docs/ohos-diagnostics.md)。
+>
 > **Release tag convention (11.0.2+):** new releases use `v<version>-openharmony`
 > (for example `v11.0.2-openharmony`). The `-ohos` tags in the historical table below are RC/11.0.0 assets
 > and are not used for new releases.
