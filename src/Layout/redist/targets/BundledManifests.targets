@@ -26,9 +26,10 @@
     <BuiltinManifests Include="microsoft.net.workload.mono.toolchain.net11" />
   </ItemGroup>
 
-  <!-- OpenHarmony ships no workloads: the Mono runtime and the platform SDK packs it would
-       reference are not part of the OpenHarmony build, so drop every bundled and built-in manifest. -->
-  <ItemGroup Condition="'$(OSName)' == 'openharmony'">
+  <!-- Downstream distributions that intentionally ship no workloads can set
+       SkipBundledWorkloadManifests=true. This is not OpenHarmony-specific: the
+       same trim applies to any platform whose SDK does not carry the packs. -->
+  <ItemGroup Condition="'$(SkipBundledWorkloadManifests)' == 'true'">
     <BundledManifests Remove="@(BundledManifests)" />
     <BuiltinManifests Remove="@(BuiltinManifests)" />
   </ItemGroup>
