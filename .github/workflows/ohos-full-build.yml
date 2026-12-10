@@ -371,6 +371,9 @@ jobs:
             python3 python3-pip curl git llvm make perl \
             libicu-dev libssl-dev zlib1g-dev >/dev/null
 
+      - name: Check the OpenSSL/toolchain pins
+        run: sh sdk/eng/ohos-install/check-ohos-toolchain.sh
+
       - name: Resolve CI-env checksums (verified downloads + cache key)
         id: env-digests
         env:
