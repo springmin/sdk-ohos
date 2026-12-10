@@ -3,8 +3,9 @@
 # install-dotnet-ohos.sh
 # Install .NET (SDK or Runtime) on OpenHarmony from GitHub release artifacts
 #
-# Downloads from the ${GH_USER}/{sdk,runtime,aspnetcore}-ohos GitHub releases
-# (version pins in versions.env; a local tar.gz or URL also works), extracts
+# Downloads from the ${GH_USER}/{sdk,runtime,aspnetcore} repositories' release
+# tags (SDK_RELEASE_TAG / RUNTIME_RELEASE_TAG in versions.env; a local tar.gz or
+# URL also works), extracts
 # into $HOME/.dotnet, code-signs every ELF with a .codesign section, and
 # persists DOTNET_ROOT/PATH.
 #
