@@ -222,9 +222,8 @@ namespace Microsoft.NET.Build.Tasks
             targetOS = portablePlatform switch
             {
                 "linux" => "linux",
-                // The openharmony RID is standalone in the RID graph; map it to the linux token
-                // that crossgen2/ILC accept.
-                "openharmony" => "linux",
+                // crossgen2 recognizes the standalone openharmony RID since runtime #136185.
+                "openharmony" => "openharmony",
                 "android" => "android",
                 "osx" => "osx",
                 "win" => "windows",
