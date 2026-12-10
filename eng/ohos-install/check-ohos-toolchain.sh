@@ -16,7 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 # shellcheck source=versions.env
 . "$SCRIPT_DIR/versions.env"
 
-MIN_OPENSSL="3.6.5"
+MIN_OPENSSL="3.5.10"
 RUNTIME_TARBALL=""
 SDK_TARBALL=""
 
