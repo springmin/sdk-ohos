@@ -329,8 +329,14 @@ install_openssl() {
   ( cd "$src"
     # -fPIC: the OpenHarmony crypto shim links these archives statically
     # (LinkStaticOpenSsl=true); non-PIC objects fail that link.
-    perl Configure "linux-${ARCH/-/}" no-shared no-tests -fPIC \
-      --prefix="$work/install" --cross-compile-prefix="$trip-" -static
+    # Build the shared configuration as well as the static archives. OpenSSL
+    # only defines OPENSSL_PIC for a shared build; without it the static
+    # libcrypto linked into the shim double-frees under parallel RSA
+    # keygen/export on OpenHarmony (jemalloc: je_arena_dalloc_small). The
+    # static libssl.a/libcrypto.a are still installed and are what the shim
+    # links; the .so files are not packaged.
+    perl Configure "linux-${ARCH/-/}" shared no-tests -fPIC \
+      --prefix="$work/install" --cross-compile-prefix="$trip-"
     make -j"$(nproc)" >/dev/null
     make install_sw >/dev/null )
   unset PATH
