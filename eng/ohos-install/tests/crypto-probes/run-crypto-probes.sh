@@ -58,9 +58,15 @@ export DOTNET_CLI_TELEMETRY_OPTOUT=1
 export DOTNET_NOLOGO=1
 
 here="$(cd "$(dirname "$0")" && pwd -P)"
-out="$here/.out"
-mkdir -p "$out"
-dotnet build "$here/CryptoProbes.csproj" -c Release -o "$out" -v q --nologo
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/ohos-crypto-probes.XXXXXX")"
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+# Build from a scratch copy outside the repository: the test may run with a
+# release SDK root whose version does not satisfy the repository's global.json.
+out="$tmp/out"
+src="$tmp/src"
+mkdir -p "$src" "$out"
+cp "$here/CryptoProbes.csproj" "$here/Program.cs" "$src/"
+( cd "$src" && dotnet build CryptoProbes.csproj -c Release -o "$out" -v q --nologo )
 
 run() {
     echo "== $*"
