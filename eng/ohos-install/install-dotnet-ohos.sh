@@ -679,10 +679,11 @@ install_workload() {
                 fi
             fi
         done
-        if [ -z "$tb" ]; then
+        if [ -z "$tb" ] && [ -z "${WORKLOAD_BUNDLE_VERSION:-}" ]; then
             # Rolling release with a stable asset name: no GitHub API needed (works without
             # gh and avoids anonymous rate limits). Cached for 7 days and re-verified
-            # against its published digest before reuse.
+            # against its published digest before reuse. Skipped when versions.env
+            # pins a versioned bundle: that asset is immutable and digest-anchored.
             latest_url="https://github.com/${GH_USER}/sdk-ohos/releases/download/workload-latest/openharmony-workload-latest.tar.gz"
             latest_tb="${INSTALL_DIR}/workload/openharmony-workload-latest.tar.gz"
             if [ -f "$latest_tb" ]; then
@@ -709,6 +710,9 @@ install_workload() {
             # release hosting openharmony-workload-<version>.tar.gz.
             wtags=""
             [ -n "${WORKLOAD_RELEASE_TAG:-}" ] && wtags="$WORKLOAD_RELEASE_TAG"
+            if [ -z "$wtags" ] && [ -n "${WORKLOAD_BUNDLE_VERSION:-}" ]; then
+                wtags="workload-${WORKLOAD_BUNDLE_VERSION}"
+            fi
             if [ -z "$wtags" ]; then
                 wtags="$(curl -fsSL "https://api.github.com/repos/${GH_USER}/sdk-ohos/releases?per_page=50" 2>/dev/null \
                          | grep -o '"tag_name": *"workload-[^"]*"' | head -1 \
