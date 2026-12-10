@@ -112,7 +112,9 @@ tarball digest.
 - Published shim: `exportpar 2 8` 3/3, `exportpar 8 8` 2/2, `keygenpar 2 4`
   2/2, `x509par 8` 2/2 — twice (16/16); TLS 1.3 + system CA pass.
 - MTP (local, 2/2), Kestrel JIT (host), release audit PASS.
-- NativeAOT HAP built, static-archive linked, signed and installed; the runtime
-  start was blocked by the locked test device (`aa start` 10106102).
+- NativeAOT + HTTP/3 device round on the unlocked device: HAP linked against
+  the PIC static archive, signed, installed; `hello-web aot device round PASS`
+  (health, `/`, h2c, TLS+HTTP/2, HTTP/3, `/sha1`, `/exec`, diagnostics,
+  WebSocket echo).
 - Build `sdk-ohos` run `48635032453`; workload `ohos-workload` run
   `48645214508`; AOT mirror `sdk-ohos` run `48645224997`.
