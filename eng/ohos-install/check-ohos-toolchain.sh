@@ -84,7 +84,14 @@ with tarfile.open(tarball) as tar:
 PY
     strings "$tmp/openssl.so" | grep -q "OpenSSL $MIN_OPENSSL" \
         || fail "$label embeds an OpenSSL older than $MIN_OPENSSL"
-    echo "$label embeds OpenSSL $MIN_OPENSSL: OK"
+    compiler_line="$(strings "$tmp/openssl.so" | grep -m1 '^\$compiler:' || true)"
+    [ -n "$compiler_line" ] \
+        || fail "$label: cannot find the OpenSSL compiler line; cannot verify OPENSSL_PIC"
+    case "$compiler_line" in
+        *-DOPENSSL_PIC*) ;;
+        *) fail "$label: OpenSSL was built without OPENSSL_PIC (no-shared); parallel RSA keygen/export corrupts the heap. Rebuild OpenSSL with 'shared no-tests -fPIC'." ;;
+    esac
+    echo "$label embeds PIC-safe OpenSSL $MIN_OPENSSL: OK"
     rm -rf "$tmp"
     trap - EXIT HUP INT TERM
 }

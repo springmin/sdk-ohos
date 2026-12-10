@@ -208,7 +208,15 @@ download() { # url -> file
         : "${OHOS_INSTALL_PROXY:=https://gh-proxy.com}"
         DL_URLS="$url"; DL_OK=0; DL_U=""
         case "$url" in
-            https://github.com/*) [ -n "$OHOS_INSTALL_PROXY" ] && DL_URLS="$url $OHOS_INSTALL_PROXY/$url" ;;
+            https://github.com/*)
+                if [ -n "$OHOS_INSTALL_PROXY" ]; then
+                    if [ "${OHOS_INSTALL_PREFER_PROXY:-0}" = 1 ]; then
+                        DL_URLS="$OHOS_INSTALL_PROXY/$url $url"
+                    else
+                        DL_URLS="$url $OHOS_INSTALL_PROXY/$url"
+                    fi
+                fi
+                ;;
         esac
         for DL_U in $DL_URLS; do
             if curl -fsSL --proto '=https' --proto-redir '=https' \

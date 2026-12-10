@@ -12,6 +12,7 @@ ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
 WORKERS=8
 ITERATIONS=8
 TLS=1
+TLS_URL="https://api.github.com/"
 RT_VERSION="${RT_VERSION:-11.0.1}"
 
 while [ $# -gt 0 ]; do
@@ -20,6 +21,7 @@ while [ $# -gt 0 ]; do
         --workers) WORKERS="$2"; shift 2 ;;
         --iterations) ITERATIONS="$2"; shift 2 ;;
         --no-tls) TLS=0; shift ;;
+        --tls-url) TLS_URL="$2"; shift 2 ;;
         *) echo "unknown argument: $1" >&2; exit 2 ;;
     esac
 done
@@ -32,6 +34,14 @@ echo "== toolchain"
 echo "root=$ROOT"
 echo "shim=$SHIM"
 strings "$SHIM" | grep -m1 "OpenSSL " || true
+compiler_line="$(strings "$SHIM" | grep -m1 '^\$compiler:' || true)"
+echo "$compiler_line"
+case "$compiler_line" in
+    *-DOPENSSL_PIC*) ;;
+    *) echo "ERROR: the shim was built without OPENSSL_PIC (no-shared);" >&2
+       echo "       parallel RSA keygen/export corrupts the heap." >&2
+       exit 1 ;;
+esac
 # The lock is internal (the version script exports only the public
 # CryptoNative_* ABI, so nm -D may not show CryptoNative_Lock). The
 # exportpar probes below are the behavioral gate.
@@ -48,9 +58,15 @@ export DOTNET_CLI_TELEMETRY_OPTOUT=1
 export DOTNET_NOLOGO=1
 
 here="$(cd "$(dirname "$0")" && pwd -P)"
-out="$here/.out"
-mkdir -p "$out"
-dotnet build "$here/CryptoProbes.csproj" -c Release -o "$out" -v q --nologo
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/ohos-crypto-probes.XXXXXX")"
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+# Build from a scratch copy outside the repository: the test may run with a
+# release SDK root whose version does not satisfy the repository's global.json.
+out="$tmp/out"
+src="$tmp/src"
+mkdir -p "$src" "$out"
+cp "$here/CryptoProbes.csproj" "$here/Program.cs" "$src/"
+( cd "$src" && dotnet build CryptoProbes.csproj -c Release -o "$out" -v q --nologo )
 
 run() {
     echo "== $*"
@@ -75,7 +91,7 @@ run_repeated 2 exportpar 8 8
 run_repeated 2 keygenpar 2 4
 run_repeated 2 x509par 8
 if [ "$TLS" = 1 ]; then
-    run tls "https://api.github.com/"
+    run tls "$TLS_URL"
 fi
 
 echo "crypto probes: PASS"
