@@ -1,0 +1,80 @@
+name: ohos-release-smoke
+
+# Weekly release-asset smoke test on the OpenHarmony host:
+# - toolchain pin guard (OpenSSL >= 3.6.5, -openharmony tags)
+# - published digest audit (runtime/SDK/workload/AOT)
+# - clean install through the official installer
+# - workload + OpenSSL check in the installed root
+#
+# Runs on the self-hosted OHOS runner because the installer signs ELF files
+# with the SDK selfsign tool. It does not touch the device.
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      sdk_ref:
+        description: "sdk-ohos release branch/tag to smoke"
+        required: false
+        default: "release/ohos-11.0.101"
+      sdk_source:
+        description: "Local sdk-ohos checkout on the runner"
+        required: false
+        default: "/storage/Users/currentUser/Sources/sdk-ohos"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: installer + release audit
+    runs-on: [self-hosted, openharmony, ohos-arm64]
+    timeout-minutes: 45
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
+
+    steps:
+      - name: Check out the release tooling
+        env:
+          SDK_SOURCE: ${{ inputs.sdk_source }}
+          SDK_REF: ${{ inputs.sdk_ref }}
+        run: |
+          set -eux
+          src="${SDK_SOURCE:-/storage/Users/currentUser/Sources/sdk-ohos}"
+          ref="${SDK_REF:-release/ohos-11.0.101}"
+          rm -rf "$GITHUB_WORKSPACE/sdk"
+          git clone --no-hardlinks --local "$src" "$GITHUB_WORKSPACE/sdk"
+          git -C "$GITHUB_WORKSPACE/sdk" checkout "$ref"
+
+      - name: Check the OpenSSL/toolchain pins
+        run: sh sdk/eng/ohos-install/check-ohos-toolchain.sh
+
+      - name: Audit the published release digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh sdk/eng/ohos-install/audit-release-assets.sh
+
+      - name: Check for a newer OpenSSL 3.6.x
+        continue-on-error: true
+        run: sh sdk/eng/ohos-install/check-openssl-updates.sh
+
+      - name: Clean install through the official installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eux
+          smoke_home="$RUNNER_TEMP/ohos-smoke-home"
+          smoke_root="$RUNNER_TEMP/ohos-smoke-dotnet"
+          rm -rf "$smoke_home" "$smoke_root"
+          mkdir -p "$smoke_home"
+          HOME="$smoke_home" INSTALL_DIR="$smoke_root" \
+            sh sdk/eng/ohos-install/install-dotnet-ohos.sh sdk
+
+          "$smoke_root/dotnet" --version | grep -qx 11.0.101
+          "$smoke_root/dotnet" workload list | grep -q openharmony
+          crypto="$smoke_root/shared/Microsoft.NETCore.App/11.0.1/libSystem.Security.Cryptography.Native.OpenSsl.so"
+          strings "$crypto" | grep -q "OpenSSL 3.6.5"
+          echo "installer smoke: PASS"
+          rm -rf "$smoke_root" "$smoke_home"
