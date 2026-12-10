@@ -53,6 +53,27 @@ The audit must pass before the release is announced. `--no-pins` is only for
 the CI step that runs before the manual pin update; it still checks that the
 AOT mirror and runtime release carry the same NativeAOT/ILCompiler assets.
 
+## NativeAOT static OpenSSL
+
+Build the OpenSSL archives first, then the direct crypto archive:
+
+```sh
+runtime-ohos/scripts/build-ohos-openssl-static.sh \
+    --version 3.6.5 \
+    --ndk /path/to/ohos-sdk \
+    --out-dir /path/to/openssl-static
+
+runtime-ohos/scripts/build-ohos-aot-static-openssl.sh \
+    --openssl-dir /path/to/openssl-static \
+    --icu-dir /path/to/ohos-icu \
+    --out-dir /path/to/ohos-aot-static-openssl
+```
+
+Then publish the app with `OpenHarmonyStaticOpenSsl=true` and
+`OpenHarmonyStaticOpenSslDir=/path/to/ohos-aot-static-openssl`. The helper
+accepts `--source-tarball` for offline builds and pins the OpenSSL 3.6.5
+tarball digest.
+
 ## 11.0.1 evidence
 
 - Final install root: `/storage/Users/currentUser/dotnet-11.0.101-final`
