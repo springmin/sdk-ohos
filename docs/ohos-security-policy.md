@@ -49,6 +49,17 @@ has only `libc.so` in `NEEDED`). This means:
 The static model is accepted for the best-effort 11.0.x fork line only with
 this policy and the runbook in place.
 
+## Platform crypto kits (evaluated 2026-12-11)
+
+- **X.509 chain validation:** the NetworkKit NDK `libnet_ssl.so` is app-facing
+  and callable from .NET. The sorted-chain API validates a real public chain
+  and hostname; a probe returned `rc=0 sorted=3` for `api.github.com`.
+- **Raw TLS:** no raw TLS NDK. The only raw TLS socket is the ArkTS
+  `TLSSocket` (HAP-only); `SslStream` therefore remains OpenSSL-backed.
+- **Primitives:** `libohcrypto.so` and HUKS are available natively; a
+  primitive provider is feasible but does not remove OpenSSL TLS/ASN.1.
+- Details: https://github.com/springmin/runtime-ohos/blob/feature/openharmony/docs/plans/2026-12-11-ohos-x509-tls-kit-feasibility.md
+
 ## Release integrity
 
 - **SDK releases are immutable.** A refresh uses `v<SDK>-openharmony-rN`; an
