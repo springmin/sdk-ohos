@@ -65,11 +65,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eux
-          smoke_home="$RUNNER_TEMP/ohos-smoke-home"
+          # Keep the runner's real HOME: the .NET shared-memory directory in
+          # ~/.dotnet enforces an owner/mode check that a temp HOME breaks.
           smoke_root="$RUNNER_TEMP/ohos-smoke-dotnet"
-          rm -rf "$smoke_home" "$smoke_root"
-          mkdir -p "$smoke_home"
-          HOME="$smoke_home" INSTALL_DIR="$smoke_root" \
+          rm -rf "$smoke_root"
+          INSTALL_DIR="$smoke_root" \
             sh sdk/eng/ohos-install/install-dotnet-ohos.sh sdk
 
           "$smoke_root/dotnet" --version | grep -qx 11.0.101
@@ -77,4 +77,4 @@ jobs:
           crypto="$smoke_root/shared/Microsoft.NETCore.App/11.0.1/libSystem.Security.Cryptography.Native.OpenSsl.so"
           strings "$crypto" | grep -q "OpenSSL 3.6.5"
           echo "installer smoke: PASS"
-          rm -rf "$smoke_root" "$smoke_home"
+          rm -rf "$smoke_root"
