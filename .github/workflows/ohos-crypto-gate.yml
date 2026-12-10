@@ -13,6 +13,10 @@ on:
         description: Installed .NET root to probe (SDK or runtime root)
         required: true
         default: '/storage/Users/currentUser/dotnet-11.0.101-r8'
+      sdk_source:
+        description: Local sdk-ohos checkout that carries the probe script
+        required: true
+        default: '/storage/Users/currentUser/Sources/sdk-ohos'
       workers:
         description: Parallel workers for the probe matrix
         required: true
@@ -35,11 +39,9 @@ jobs:
     runs-on: [self-hosted, openharmony, ohos-arm64]
     timeout-minutes: 30
     steps:
-      - name: Check out the gate
-        uses: actions/checkout@v4
-
       - name: Run the probes
         env:
+          SDK_SOURCE: ${{ inputs.sdk_source }}
           DOTNET_ROOT_INPUT: ${{ inputs.dotnet_root }}
           WORKERS: ${{ inputs.workers }}
           ITERATIONS: ${{ inputs.iterations }}
@@ -47,12 +49,14 @@ jobs:
         run: |
           set -euo pipefail
           root="${DOTNET_ROOT_INPUT:-/storage/Users/currentUser/dotnet-11.0.101}"
+          src="${SDK_SOURCE:-/storage/Users/currentUser/Sources/sdk-ohos}"
           export DOTNET_ROOT="$root"
           export PATH="$root:$PATH"
           export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
           echo "root=$root"
+          echo "source=$src"
           dotnet --version
-          sh eng/ohos-install/tests/crypto-probes/run-crypto-probes.sh \
+          sh "$src/eng/ohos-install/tests/crypto-probes/run-crypto-probes.sh" \
             --dotnet-root "$root" \
             --workers "$WORKERS" \
             --iterations "$ITERATIONS" \
