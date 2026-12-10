@@ -74,6 +74,17 @@ Then publish the app with `OpenHarmonyStaticOpenSsl=true` and
 accepts `--source-tarball` for offline builds and pins the OpenSSL 3.6.5
 tarball digest.
 
+## Archive and retention
+
+- Keep the initial plain release and every `-rN` release. Do not delete or
+  overwrite published tags/assets; mark superseded releases in their notes.
+- Never reuse a version (SDK `-rN` or workload manifest) for a different set of
+  bytes.
+- Keep the current and previous install roots/feeds for comparison; remove older
+  temporary roots after the new release passes the full matrix.
+- Keep one release record per version under `docs/plans/` and link it from the
+  release notes.
+
 ## 11.0.1 evidence
 
 - Final install root: `/storage/Users/currentUser/dotnet-11.0.101-final`

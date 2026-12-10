@@ -1,13 +1,43 @@
 # .NET for OpenHarmony — 安装指南
 > **Release tag convention (11.0.2+):** new releases use `v<version>-openharmony`
-> (for example `v11.0.2-openharmony`). The `-ohos` tags below are historical
-> RC/11.0.1 assets and are not used for new releases.
+> (for example `v11.0.2-openharmony`). The `-ohos` tags in the historical table below are RC/11.0.0 assets
+> and are not used for new releases.
 
 
 在 OpenHarmony 设备上安装 .NET SDK / Runtime（含 ASP.NET Core），自动完成
 OpenHarmony 特有的代码签名。
 
 **适用于**：2026-08-26 及之后构建的产物（SDK 内嵌全部 OpenHarmony 修复 + ASP.NET Core runtime）。
+
+---
+
+## 当前 11.0.1 发布
+
+| 仓库 | Release | 内容 |
+|---|---|---|
+| `sdk-ohos` | `v11.0.101-openharmony-r3` | SDK 11.0.101（OpenSSL 3.6.5，已含 ASP.NET Core runtime） |
+| `runtime-ohos` | `v11.0.1-openharmony` | Runtime 11.0.1（OpenSSL 3.6.5） |
+| `ohos-workload` | `workload-1.0.7` | OpenHarmony workload 1.0.7（Sdk pack 1.0.4，runtime/aspnetcore 11.0.1） |
+
+`install-dotnet-ohos.sh sdk` 会从 `versions.env` 解析 `v11.0.101-openharmony-r3`；
+初始的 `v11.0.101-openharmony` tarball 已被 r3 取代（其 shared runtime 为
+OpenSSL 3.3.1），不要再用它做 11.0.1 安装。11.0.2 使用 workload `1.0.8`。
+
+### 安装 11.0.1
+
+```sh
+sh eng/ohos-install/install-dotnet-ohos.sh sdk
+sh eng/ohos-install/install-dotnet-ohos.sh runtime   # 可选：单独更新 runtime
+```
+
+安装后校验：
+
+```sh
+dotnet --version                                      # 11.0.101
+dotnet workload list                                  # openharmony 1.0.7
+strings "$DOTNET_ROOT/shared/Microsoft.NETCore.App/11.0.1/\
+libSystem.Security.Cryptography.Native.OpenSsl.so" | grep "OpenSSL 3.6.5"
+```
 
 ---
 
