@@ -12,7 +12,6 @@ on:
       dotnet_root:
         description: Installed .NET root to probe (SDK or runtime root)
         required: true
-        default: '/storage/Users/currentUser/dotnet-11.0.101-r8'
       sdk_source:
         description: Local sdk-ohos checkout that carries the probe script
         required: true
@@ -48,7 +47,7 @@ jobs:
           TLS_URL: ${{ inputs.tls_url }}
         run: |
           set -euo pipefail
-          root="${DOTNET_ROOT_INPUT:-/storage/Users/currentUser/dotnet-11.0.101}"
+          root="${DOTNET_ROOT_INPUT:?dotnet_root is required}"
           src="${SDK_SOURCE:-/storage/Users/currentUser/Sources/sdk-ohos}"
           export DOTNET_ROOT="$root"
           export PATH="$root:$PATH"
@@ -67,7 +66,7 @@ jobs:
         env:
           DOTNET_ROOT_INPUT: ${{ inputs.dotnet_root }}
         run: |
-          shim="$DOTNET_ROOT_INPUT/shared/Microsoft.NETCore.App/11.0.1/libSystem.Security.Cryptography.Native.OpenSsl.so"
+          shim="$(find "$DOTNET_ROOT_INPUT/shared/Microsoft.NETCore.App" -name libSystem.Security.Cryptography.Native.OpenSsl.so 2>/dev/null | sort -V | tail -1)"
           {
             echo "### Crypto gate"
             echo

@@ -13,7 +13,7 @@ WORKERS=8
 ITERATIONS=8
 TLS=1
 TLS_URL="https://api.github.com/"
-RT_VERSION="${RT_VERSION:-11.0.1}"
+RT_VERSION="${RT_VERSION:-}"
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -22,11 +22,16 @@ while [ $# -gt 0 ]; do
         --iterations) ITERATIONS="$2"; shift 2 ;;
         --no-tls) TLS=0; shift ;;
         --tls-url) TLS_URL="$2"; shift 2 ;;
+        --runtime-version) RT_VERSION="$2"; shift 2 ;;
         *) echo "unknown argument: $1" >&2; exit 2 ;;
     esac
 done
 
 [ -x "$ROOT/dotnet" ] || { echo "dotnet not found in $ROOT" >&2; exit 1; }
+if [ -z "$RT_VERSION" ]; then
+    RT_VERSION="$(ls -1 "$ROOT/shared/Microsoft.NETCore.App" 2>/dev/null | sort -V | tail -1)"
+fi
+[ -n "$RT_VERSION" ] || { echo "cannot determine the runtime version under $ROOT" >&2; exit 1; }
 SHIM="$ROOT/shared/Microsoft.NETCore.App/$RT_VERSION/libSystem.Security.Cryptography.Native.OpenSsl.so"
 [ -f "$SHIM" ] || { echo "crypto shim not found: $SHIM" >&2; exit 1; }
 
