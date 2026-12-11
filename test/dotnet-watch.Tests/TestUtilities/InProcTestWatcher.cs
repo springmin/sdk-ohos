@@ -46,7 +46,8 @@ internal record class InProcTestWatcher(
 
     public async ValueTask DisposeAsync()
     {
-        Assert.IsNotNull(_lazyTask);
+        var task = _lazyTask;
+        Assert.IsNotNull(task);
 
         if (!ShutdownSource.IsCancellationRequested)
         {
@@ -56,7 +57,7 @@ internal record class InProcTestWatcher(
 
         try
         {
-            await _lazyTask;
+            await task;
         }
         catch (OperationCanceledException)
         {
