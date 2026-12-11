@@ -1,11 +1,13 @@
 #!/bin/sh
-# Report whether a newer OpenSSL 3.6.x release exists than the pinned one.
+# Report whether a newer OpenSSL patch exists on the pinned LTS series.
 #
-# Usage: check-openssl-updates.sh [--fail-on-newer]
+# Usage: check-openssl-updates.sh [--fail-on-newer] [--series X.Y]
 #
-# The release smoke workflow runs this as a warning. A security refresh should
-# bump OPENSSL_VERSION/OPENSSL_SHA256, then rerun the toolchain guard, the
-# full build and the NativeAOT 3.6.x static gate.
+# The series defaults to the major.minor of OPENSSL_VERSION (3.5 for the
+# current LTS). The release smoke workflow runs this as a warning; run it with
+# --fail-on-newer when deciding whether a security refresh is due. A refresh
+# should bump OPENSSL_VERSION/OPENSSL_SHA256 and follow
+# docs/ohos-openssl-cve-runbook.md.
 set -eu
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
@@ -13,7 +15,15 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 . "$SCRIPT_DIR/versions.env"
 
 FAIL=0
-[ "${1:-}" = "--fail-on-newer" ] && FAIL=1
+SERIES=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --fail-on-newer) FAIL=1; shift ;;
+        --series) SERIES="$2"; shift 2 ;;
+        *) echo "unknown argument: $1" >&2; exit 2 ;;
+    esac
+done
+[ -n "$SERIES" ] || SERIES="$(printf '%s' "$OPENSSL_VERSION" | awk -F. '{print $1"."$2}')"
 
 TMP="$(mktemp "${TMPDIR:-/tmp}/openssl-releases.XXXXXX")"
 trap 'rm -f "$TMP"' EXIT HUP INT TERM
@@ -27,30 +37,30 @@ curl -fsSL ${AUTH:+-H "$AUTH"} \
     exit 0
 }
 
-python3 - "$TMP" "$OPENSSL_VERSION" "$FAIL" <<'PY'
+python3 - "$TMP" "$OPENSSL_VERSION" "$FAIL" "$SERIES" <<'PY'
 import json
 import re
 import sys
 
-path, current, fail = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
+path, current, fail, series = sys.argv[1], sys.argv[2], sys.argv[3] == "1", sys.argv[4]
 with open(path, encoding="utf-8") as stream:
     releases = json.load(stream)
 
 versions = []
 for release in releases:
-    match = re.fullmatch(r"openssl-(3\.6\.\d+)", release.get("tag_name", ""))
+    match = re.fullmatch(r"openssl-(" + re.escape(series) + r"\.\d+)", release.get("tag_name", ""))
     if match:
         versions.append(tuple(int(part) for part in match.group(1).split(".")))
 
 if not versions:
-    print("WARN: no OpenSSL 3.6.x releases found; skipping update check", file=sys.stderr)
+    print("WARN: no OpenSSL %s releases found; skipping update check" % series, file=sys.stderr)
     sys.exit(0)
 
 latest = max(versions)
 pinned = tuple(int(part) for part in current.split("."))
-print("OpenSSL pinned=%s latest-3.6.x=%s" % (current, ".".join(map(str, latest))))
+print("OpenSSL pinned=%s latest-%s=%s" % (current, series, ".".join(map(str, latest))))
 if latest > pinned:
-    print("WARN: a newer OpenSSL 3.6.x is available; plan a 3.6.x refresh", file=sys.stderr)
+    print("WARN: a newer OpenSSL %s is available; plan a %s refresh" % (series, series), file=sys.stderr)
     sys.exit(1 if fail else 0)
-print("OpenSSL 3.6.x is current")
+print("OpenSSL %s is current" % series)
 PY

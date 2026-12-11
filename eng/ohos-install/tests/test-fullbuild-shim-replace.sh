@@ -14,7 +14,7 @@ TMP="$(mktemp -d "${TMPDIR:-/tmp}/replace-shim.XXXXXX")"
 trap 'rm -rf "$TMP"' 0
 
 SHIM=libSystem.Security.Cryptography.Native.OpenSsl.so
-printf 'STATIC-OPENSSL-3.6.5-SHIM\n' > "$TMP/new-$SHIM"
+printf 'STATIC-OPENSSL-3.5.10-SHIM\n' > "$TMP/new-$SHIM"
 printf 'OLD-GA-DLOPEN-SHIM\n' > "$TMP/old-$SHIM"
 
 # runtime pack (.nupkg)

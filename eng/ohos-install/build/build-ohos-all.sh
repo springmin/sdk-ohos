@@ -909,7 +909,7 @@ verify_aot_crypto_shim() { # <archive> <label>
 #
 # The runtime pack can be assembled from the reference pack's native files, so
 # the old 4.5 MB dlopen shim may survive even though libs.native built the
-# static OpenSSL 3.6.5 shim. Install the source-built shim into the runtime
+# static OpenSSL 3.5.10 shim. Install the source-built shim into the runtime
 # pack, the layout and the runtime tarball before they enter the feed; stage 4
 # then consumes the static shim and the SDK tarball gets it too.
 install_static_crypto_shim_into_runtime() {
@@ -1695,7 +1695,7 @@ open('$clrbin/StandardOptimizationData.mibc','wb').write(z.read('tools/StandardO
     info "in-tree R2R: out-of-tree runtime framework overlay skipped (handled by the build)"
   fi
   # The reference-pack assembly can keep the old dlopen shim; install the
-  # source-built static 3.6.5 shim before the pack/tarball enter the feed.
+  # source-built static 3.5.10 shim before the pack/tarball enter the feed.
   install_static_crypto_shim_into_runtime "$rtpk" "$rtl"
   # refresh the local feed copy
   cp -f "$ship/Microsoft.NETCore.App.Runtime.$RID.$RT_VERSION.nupkg" "$FEED/" 2>/dev/null

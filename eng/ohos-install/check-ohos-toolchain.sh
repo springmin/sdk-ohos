@@ -2,11 +2,11 @@
 # Preflight/post-build guard for the OpenHarmony toolchain pins.
 #
 # Usage:
-#   check-ohos-toolchain.sh [--min-openssl 3.6.5]
+#   check-ohos-toolchain.sh [--min-openssl 3.5.10]
 #                           [--runtime-tarball PATH] [--sdk-tarball PATH]
 #
 # The 11.0.1 release initially shipped the release-branch default OpenSSL
-# 3.3.1 because the 3.6.5 pin had not been backported. This guard fails fast
+# 3.3.1 because the 3.5.10 pin had not been backported. This guard fails fast
 # when the source pin is too old, when the release tags do not use the
 # -openharmony convention, or when a built SDK/runtime tarball still embeds a
 # different OpenSSL version.
@@ -16,7 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 # shellcheck source=versions.env
 . "$SCRIPT_DIR/versions.env"
 
-MIN_OPENSSL="3.6.5"
+MIN_OPENSSL="3.5.10"
 RUNTIME_TARBALL=""
 SDK_TARBALL=""
 
@@ -59,7 +59,7 @@ case "${SDK_RELEASE_TAG:-}" in
     *) fail "SDK_RELEASE_TAG='${SDK_RELEASE_TAG:-}' does not use the -openharmony convention" ;;
 esac
 case "${RUNTIME_RELEASE_TAG:-}" in
-    *-openharmony) ;;
+    *-openharmony|*-openharmony-r[0-9]*) ;;
     *) fail "RUNTIME_RELEASE_TAG='${RUNTIME_RELEASE_TAG:-}' does not use the -openharmony convention" ;;
 esac
 echo "release tags: $SDK_RELEASE_TAG / $RUNTIME_RELEASE_TAG: OK"
@@ -84,7 +84,14 @@ with tarfile.open(tarball) as tar:
 PY
     strings "$tmp/openssl.so" | grep -q "OpenSSL $MIN_OPENSSL" \
         || fail "$label embeds an OpenSSL older than $MIN_OPENSSL"
-    echo "$label embeds OpenSSL $MIN_OPENSSL: OK"
+    compiler_line="$(strings "$tmp/openssl.so" | grep -m1 '^\$compiler:' || true)"
+    [ -n "$compiler_line" ] \
+        || fail "$label: cannot find the OpenSSL compiler line; cannot verify OPENSSL_PIC"
+    case "$compiler_line" in
+        *-DOPENSSL_PIC*) ;;
+        *) fail "$label: OpenSSL was built without OPENSSL_PIC (no-shared); parallel RSA keygen/export corrupts the heap. Rebuild OpenSSL with 'shared no-tests -fPIC'." ;;
+    esac
+    echo "$label embeds PIC-safe OpenSSL $MIN_OPENSSL: OK"
     rm -rf "$tmp"
     trap - EXIT HUP INT TERM
 }

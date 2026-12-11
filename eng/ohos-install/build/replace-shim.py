@@ -5,7 +5,7 @@ The runtime/OpenHarmony build can assemble the runtime pack from a reference
 pack whose native files predate the source-built static shim. The build has the
 correct shim under artifacts/bin/native; this helper installs it into every
 shipping form of the runtime so the SDK redist and the runtime tarball carry the
-static OpenSSL 3.6.5 shim.
+static OpenSSL 3.5.10 shim.
 
 Usage: replace-shim.py <target> <shim>
   target  .nupkg/.zip, .tar.gz/.tgz, or a directory

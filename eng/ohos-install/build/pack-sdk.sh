@@ -92,7 +92,7 @@ verify_sdk_tarball_arch() {
     || die "SDK tarball $tarball contains a foreign-architecture dotnet-aot library"
 }
 
-# The SDK's shared framework must carry the source-built static OpenSSL 3.6.5
+# The SDK's shared framework must carry the source-built static OpenSSL 3.5.10
 # shim, not the reference runtime pack's old dlopen shim. build-ohos-all.sh
 # installs it into the runtime pack before stage 4; this assertion keeps a
 # future regression from shipping.
