@@ -36,8 +36,8 @@
 
   <!--
     Downstream-only: the OpenHarmony build has no host NativeAOT toolchain for the SDK
-    tools. NativeAotSupported.props keys off TargetOS, which is linux in this cross
-    build, so gate on OSName here. The SDK packaging also passes PublishAot=false for
+    tools. Arcade #17723 rejects TargetOS=openharmony, but this cross build uses
+    TargetOS=linux, so gate on OSName here. The SDK packaging also passes PublishAot=false for
     dn/dotnet-aot; upstream keeps PublishAot=true and will need an OpenHarmony host
     ILCompiler before this can be removed. linux-musl stays enabled.
   -->
