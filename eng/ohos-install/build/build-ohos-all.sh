@@ -361,6 +361,19 @@ fetch_verified() {
       return 1
     fi
   fi
+  # Reuse a cached destination instead of re-downloading (offline/local builds).
+  # A pinned SHA must still match; without a pin this is only allowed when the
+  # caller explicitly accepts unverified artifacts.
+  if [ -s "$dest" ]; then
+    if [ -n "$sha" ] && [ "$(sha256sum "$dest" | cut -d' ' -f1)" = "$sha" ]; then
+      info "using cached $what"
+      return 0
+    fi
+    if [ -z "$sha" ] && [ "${ALLOW_UNVERIFIED:-0}" = "1" ]; then
+      info "using cached $what (ALLOW_UNVERIFIED=1)"
+      return 0
+    fi
+  fi
   info "downloading $what ..."
   if ! curl -sL --fail --retry 3 -o "$tmp" "$url"; then
     rm -f "$tmp"; info "download failed: $what"; return 1
