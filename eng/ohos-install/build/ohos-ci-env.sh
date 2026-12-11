@@ -366,13 +366,18 @@ install_icu() {
   local root="$icu_dir/icu-src"
   [ -d "$root" ] || { mkdir -p "$root"; tar xzf "$src_archive" -C "$root" --strip-components=1; }
   local src="$root/source"
+  # config.guess does not know HarmonyOS; fall back to the aarch64 Linux
+  # triple so the host ICU tools can still be configured/built on device.
+  local build_triple
+  build_triple="$(sh "$src/config.guess" 2>/dev/null || echo aarch64-unknown-linux-gnu)"
 
   # --- host build ---
   if [ ! -x "$icu_dir/host-install/bin/icu-config" ] && [ ! -f "$icu_dir/host-build/icudefs.mk" ]; then
     log "ICU host build..."
     mkdir -p "$icu_dir/host-build"
     ( cd "$icu_dir/host-build"
-      "$src/configure" --prefix="$icu_dir/host-install" --disable-shared --enable-static \
+      "$src/configure" --build="$build_triple" --prefix="$icu_dir/host-install" \
+        --disable-shared --enable-static \
         --disable-tests --disable-samples --disable-layoutex --disable-icuio >/dev/null
       make -j"$(nproc)" >/dev/null
       make install >/dev/null )
@@ -388,7 +393,7 @@ install_icu() {
       CFLAGS="--target=${ARCH}-linux-ohos -fPIC" \
       CXXFLAGS="--target=${ARCH}-linux-ohos -stdlib=libc++ -fPIC" \
       LDFLAGS="-static" \
-      "$src/configure" --host=aarch64-linux-gnu --prefix="$icu_dir/install" \
+      "$src/configure" --build="$build_triple" --host=aarch64-linux-gnu --prefix="$icu_dir/install" \
         --enable-static --disable-shared --disable-tests --disable-samples \
         --with-cross-build="$icu_dir/host-build" >/dev/null
       make -j"$(nproc)" >/dev/null
