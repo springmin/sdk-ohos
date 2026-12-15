@@ -648,7 +648,7 @@ jobs:
           grep -aE "crossgen2 probe|framework R2R|aspnetcore R2R|in-tree R2R|PGO mibc|re-versioning host pack" /tmp/build.log | tail -40 || true
           exit $rc
 
-      - name: Verify the built runtime embeds OpenSSL 3.6.5
+      - name: Verify the built runtime embeds OpenSSL >= 3.5.10
         run: |
           set -euo pipefail
           tb="$(ls runtime/artifacts/packages/Release/Shipping/dotnet-runtime-*.tar.gz | head -1)"

@@ -9,6 +9,10 @@
 # SDK_REPO and RUNTIME_REPO (DOTNET is an optional override).
 # ============================================================================
 
+# Pinned at the versions.env 3.5 LTS line; the shim strings come from the
+# source-built static OpenSSL and must match this value.
+OPENSSL_VERSION="${OPENSSL_VERSION:-3.5.10}"
+
 # sign every ELF inside a .nupkg (OpenHarmony .codesign) — idempotent (skips signed)
 ensure_selfsign() {
   local selfsign="$WORK/selfsign"
@@ -33,7 +37,7 @@ sign_all() {
 # verify_static_crypto_shim <shim> <label>
 #
 # The OpenHarmony shared crypto shim must be the source-built static OpenSSL
-# 3.6.5 library, not the reference pack's old dlopen shim. The full build used
+# 3.5.10 library, not the reference pack's old dlopen shim. The full build used
 # to package the reference copy in the runtime pack/SDK; this check is the
 # guard for the replacement step and the stage-4 SDK assertion.
 verify_static_crypto_shim() {
@@ -45,9 +49,9 @@ verify_static_crypto_shim() {
   strings_file="$WORK/.crypto-shim-strings.$$"
   symbols_file="$WORK/.crypto-shim-symbols.$$"
   strings "$shim" > "$strings_file" 2>/dev/null || true
-  if ! grep -q 'OpenSSL 3.6.5' "$strings_file"; then
+  if ! grep -q "OpenSSL $OPENSSL_VERSION" "$strings_file"; then
     rm -f "$strings_file" "$symbols_file"
-    die "$label: crypto shim does not carry OpenSSL 3.6.5"
+    die "$label: crypto shim does not carry OpenSSL $OPENSSL_VERSION"
   fi
   if readelf -d "$shim" 2>/dev/null | grep -E 'NEEDED.*(libssl|libcrypto)'; then
     rm -f "$strings_file" "$symbols_file"
@@ -73,5 +77,5 @@ verify_static_crypto_shim() {
     info "WARN: $label: no nm/llvm-nm available; skipped the lock export check"
   fi
   rm -f "$strings_file" "$symbols_file"
-  info "static crypto shim OK ($label, $size B, OpenSSL 3.6.5, no global lock)"
+  info "static crypto shim OK ($label, $size B, OpenSSL $OPENSSL_VERSION, no global lock)"
 }
