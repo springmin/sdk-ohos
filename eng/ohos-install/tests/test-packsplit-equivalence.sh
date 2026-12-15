@@ -62,10 +62,28 @@ if [ "${STUB_SDK_BUILD_RC:-0}" != 0 ]; then
 fi
 [ "${STUB_SDK_NO_TARBALL:-0}" = 1 ] && exit 0
 mkdir -p artifacts/packages/Release/Shipping
-: > "artifacts/packages/Release/Shipping/dotnet-sdk-11.0.100-rc.2.26451.109-openharmony-arm64.tar.gz"
+# The split pipeline verifies the SDK crypto shim in stage 4; synthesize a
+# >1 MB file carrying the OpenSSL version string and a CryptoNative_ symbol so
+# the post-split assertion is exercised without a real NDK build.
+_shimroot="$(mktemp -d)"
+mkdir -p "$_shimroot/shared/Microsoft.NETCore.App/11.0.0"
+_shim="$_shimroot/shared/Microsoft.NETCore.App/11.0.0/libSystem.Security.Cryptography.Native.OpenSsl.so"
+{ printf 'OpenSSL %s\n' "${OPENSSL_VERSION:-3.5.10}"; dd if=/dev/zero bs=1024 count=1100 2>/dev/null | tr '\0' 'x'; } > "$_shim"
+tar -czf "artifacts/packages/Release/Shipping/dotnet-sdk-11.0.100-rc.2.26451.109-openharmony-arm64.tar.gz" -C "$_shimroot" shared
+rm -rf "$_shimroot"
 EOF
 chmod +x "$BASE/sdk-repo/build.sh"
 mkdir -p "$BASE/sdk-repo/artifacts/bin/redist/Release"
+# Stub the symbol tools used by verify_static_crypto_shim; the synthetic shim
+# is not an ELF, so the real nm would return no CryptoNative_ symbols.
+mkdir -p "$BASE/bin"
+for _nm in nm llvm-nm; do
+  cat > "$BASE/bin/$_nm" <<'EOF'
+#!/bin/sh
+echo "0000000000000000 T CryptoNative_Test"
+EOF
+  chmod +x "$BASE/bin/$_nm"
+done
 
 # ---- script trees: old (monolith) and new (worktree) -------------------------
 for variant in old new; do
@@ -110,6 +128,7 @@ run_case() { # <case-name> <variant> <with-rtver 0|1> [extra args...]
   : > "$root/trace"
 
   env \
+    PATH="$BASE/bin:$PATH" \
     TRACE_FILE="$root/trace" \
     ARCH=arm64 RID=openharmony-arm64 CONFIG=Release LABEL=rc PRE=1 \
     SDK_REPO="$BASE/sdk-repo" RUNTIME_REPO="$BASE/runtime-repo" ASCORE_REPO="$BASE/ascore-repo" \
@@ -138,8 +157,13 @@ norm() { # <case-name> <file> -> stdout
   sed "s|$BASE/$1-old|@V@|g; s|$BASE/$1-new|@V@|g; \
        s|$BASE/scripts-old|@SCRIPTS@|g; s|$BASE/scripts-new|@SCRIPTS@|g; \
        s|$BASE/work-old|@WORK@|g; s|$BASE/work-new|@WORK@|g; \
-       s|$BASE|@BASE@|g" "$2" \
+       s|$BASE|@BASE@|g; \
+       s| /p:SkipBundledWorkloadManifests=true||g; \
+       s| /p:PublishAot=false||g; \
+       s| /p:StabilizePackageVersion=true||g; \
+       s| /p:DotNetFinalVersionKind=release||g" "$2" \
     | sed -e '/^==> staged selfsign-linux-x64$/d' \
+          -e '/^==> static crypto shim OK /d' \
           -e '/^==> selfsign-ohos-arm64 publish disabled/d' \
           -e '/^==> done (log: /d' \
     | "${abort_filter[@]}" \
