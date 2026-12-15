@@ -55,11 +55,15 @@ on:
       sdk_source:
         description: "Local sdk-ohos checkout on the runner"
         required: false
-        default: "/data/storage/el2/base/tmp/opencode/sdk-feature-openharmony"
+        default: "/storage/Users/currentUser/Sources/sdk-ohos"
       workload_source:
         description: "Local ohos-workload checkout on the runner"
         required: false
-        default: "/storage/Users/currentUser/springsources/ohos-workload"
+        default: "/storage/Users/currentUser/Sources/ohos-workload"
+      maui_source:
+        description: "Local maui-ohos checkout on the runner"
+        required: false
+        default: "/storage/Users/currentUser/Sources/maui-ohos"
       skip_826:
         description: "Skip the 826 harness"
         type: choice
@@ -124,9 +128,13 @@ jobs:
     steps:
       - name: Check out sdk-ohos
         env:
-          SDK_SOURCE: ${{ github.event_name == 'schedule' && '/data/storage/el2/base/tmp/opencode/sdk-feature-openharmony' || inputs.sdk_source }}
+          SDK_SOURCE: ${{ github.event_name == 'schedule' && '/storage/Users/currentUser/Sources/sdk-ohos' || inputs.sdk_source }}
         run: |
           set -euxo pipefail
+          if [ -z "$SDK_SOURCE" ] || [ ! -d "$SDK_SOURCE" ]; then
+            SDK_SOURCE=/storage/Users/currentUser/Sources/sdk-ohos
+          fi
+          [ -d "$SDK_SOURCE" ] || { echo "::error::sdk-ohos source not found (set sdk_source)"; exit 1; }
           rm -rf "$GITHUB_WORKSPACE"/* "$GITHUB_WORKSPACE"/.[!.]* 2>/dev/null || true
           (cd "$SDK_SOURCE" && tar -cf - --exclude=.git .) | (cd "$GITHUB_WORKSPACE" && tar -xf -)
 
@@ -135,18 +143,26 @@ jobs:
 
       - name: Check out ohos-workload
         env:
-          WORKLOAD_SOURCE: ${{ github.event_name == 'schedule' && '/storage/Users/currentUser/springsources/ohos-workload' || inputs.workload_source }}
+          WORKLOAD_SOURCE: ${{ github.event_name == 'schedule' && '/storage/Users/currentUser/Sources/ohos-workload' || inputs.workload_source }}
         run: |
           set -euxo pipefail
+          if [ -z "$WORKLOAD_SOURCE" ] || [ ! -d "$WORKLOAD_SOURCE" ]; then
+            WORKLOAD_SOURCE=/storage/Users/currentUser/Sources/ohos-workload
+          fi
+          [ -d "$WORKLOAD_SOURCE" ] || { echo "::error::ohos-workload source not found (set workload_source)"; exit 1; }
           rm -rf "$GITHUB_WORKSPACE/ohos-workload"
           mkdir -p "$GITHUB_WORKSPACE/ohos-workload"
           (cd "$WORKLOAD_SOURCE" && tar -cf - --exclude=.git .) | (cd "$GITHUB_WORKSPACE/ohos-workload" && tar -xf -)
 
       - name: Check out maui-ohos
         env:
-          MAUI_SOURCE: /storage/Users/currentUser/springsources/maui-ohos
+          MAUI_SOURCE: ${{ inputs.maui_source }}
         run: |
           set -euxo pipefail
+          if [ -z "$MAUI_SOURCE" ] || [ ! -d "$MAUI_SOURCE" ]; then
+            MAUI_SOURCE=/storage/Users/currentUser/Sources/maui-ohos
+          fi
+          [ -d "$MAUI_SOURCE" ] || { echo "::error::maui-ohos source not found (set maui_source)"; exit 1; }
           rm -rf "$GITHUB_WORKSPACE/maui-ohos"
           mkdir -p "$GITHUB_WORKSPACE/maui-ohos"
           (cd "$MAUI_SOURCE" && tar -cf - --exclude=.git .) | (cd "$GITHUB_WORKSPACE/maui-ohos" && tar -xf -)
@@ -222,11 +238,13 @@ jobs:
         env:
           CLEAN_ROOT: ${{ runner.workspace }}/ohos-clean-ga
           OHOS_WORKLOAD_DIR: ${{ github.workspace }}/ohos-workload
-          SDK_TARBALL: ${{ inputs.sdk_tarball != '' && inputs.sdk_tarball || '/data/storage/el2/base/tmp/opencode/release-r2/dotnet-sdk-11.0.100-openharmony-arm64.tar.gz' }}
-          WORKLOAD_BUNDLE: ${{ inputs.workload_bundle != '' && inputs.workload_bundle || '/data/storage/el2/base/tmp/opencode/release-r2/openharmony-workload-1.0.2.tar.gz' }}
-          SDK_TARBALL_SHA256: ${{ inputs.sdk_sha256 != '' && inputs.sdk_sha256 || 'e395a47c79b1a3598e565eeb08ad072fbde779158ea43946b3e2290e1db945aa' }}
-          WORKLOAD_BUNDLE_SHA256: ${{ inputs.workload_sha256 != '' && inputs.workload_sha256 || '7435ce70c0b9981f47f596dc6e829478a0efd3b60b8fefcf3791feb1e8b13db8' }}
-          WORKLOAD_BUNDLE_VERSION: ${{ inputs.workload_version != '' && inputs.workload_version || '1.0.2' }}
+          # Empty inputs let clean-machine-ga.sh use the release line pinned in
+          # eng/ohos-install/versions.env (download URL + SHA256 + bundle version).
+          SDK_TARBALL: ${{ inputs.sdk_tarball }}
+          WORKLOAD_BUNDLE: ${{ inputs.workload_bundle }}
+          SDK_TARBALL_SHA256: ${{ inputs.sdk_sha256 }}
+          WORKLOAD_BUNDLE_SHA256: ${{ inputs.workload_sha256 }}
+          WORKLOAD_BUNDLE_VERSION: ${{ inputs.workload_version }}
           SKIP_DEVICE: ${{ github.event_name == 'schedule' && 'true' || inputs.skip_device }}
           SKIP_826: ${{ github.event_name == 'schedule' && 'false' || inputs.skip_826 }}
           SKIP_JIT: ${{ github.event_name == 'schedule' && 'false' || inputs.skip_jit }}
