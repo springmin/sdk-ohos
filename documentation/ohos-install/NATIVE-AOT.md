@@ -265,8 +265,8 @@ hello aot openharmony
   AOT 产物本身就是可执行体，不需要 apphost。
 - **`src/Cli/dotnet-aot` 无需同步**：它是 SDK 自身 NativeAOT 构建用的 host
   （`dn`），不参与用户项目的 publish；SDK 仓库构建对 openharmony 保持
-  `NativeAotSupported=false`（`Directory.Build.props`）是有意为之，避免在 SDK
-  构建期拉取不存在的 openharmony AOT 工具链。
+  `NativeAotSupported=false`（`eng/common/native/NativeAotSupported.props` 的
+  OpenHarmony 检查）是有意为之，避免在 SDK 构建期拉取不存在的 openharmony AOT 工具链。
 - **stock SDK（官方 SDK + workload）**：SDK 的 RID 列表不含 openharmony，可
   显式指向随仓库发布的 RID 图并加上镜像 feed：
 
