@@ -43,3 +43,8 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
 - `dotnet --info`, `dotnet build`, child env (`DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=unset`)
   and wrapper/`ICU_DATA` checks passed locally against the rebuilt host coreclr and clean
   app-local ICU assets; full SDK CLI redist rebuild remains for Linux CI.
+- Workload bundle pins: published `workload-1.0.3` (dev) and `workload-1.0.12` (r8) bundles
+  predate the ICU asset staging commit and carry no `icu/` assets; `workload-1.0.8` (11.0.2)
+  is not published (404). `pack-sdk.sh` now fails closed on such bundles; publish refreshed
+  bundles (and re-anchor `WORKLOAD_BUNDLE_SHA256`) or pass `--icu-asset-dir`/`OHOS_WORKLOAD_BUNDLE`
+  for a local build before dispatching `ohos-full-build.yml`.

@@ -309,6 +309,9 @@ done
 grep -q -- '--workload-bundle=' "$OHOS_DIR/build/pack-sdk.sh" \
     && pass "pack-sdk.sh accepts a pinned workload bundle" \
     || fail "pack-sdk.sh has no workload bundle option"
+grep -q -- '--icu-asset-dir=' "$OHOS_DIR/build/pack-sdk.sh" \
+    && pass "pack-sdk.sh accepts an explicit ICU asset directory" \
+    || fail "pack-sdk.sh has no ICU asset directory option"
 grep -q 'sdk-icu-layout.py' "$OHOS_DIR/build/pack-sdk.sh" \
     && pass "pack-sdk.sh invokes the ICU layout helper" \
     || fail "pack-sdk.sh does not invoke sdk-icu-layout.py"
