@@ -120,6 +120,16 @@ setup_profile() {
 # OpenHarmony sandbox: /tmp is read-only; the runtime reads TMPDIR via Path.GetTempPath().
 export TMPDIR="\${TMPDIR:-\$HOME/.tmp}"
 mkdir -p "\$TMPDIR" 2>/dev/null || true
+# Full globalization: point ICU at the installed or system ICU data directory when present.
+if [ -z "\${ICU_DATA:-}" ]; then
+    for _icu_dir in "\$DOTNET_ROOT/icu" /system/usr/icu; do
+        if [ -f "\$_icu_dir/icudt72l.dat" ] || [ -f "\$_icu_dir/icudt74l.dat" ]; then
+            export ICU_DATA="\$_icu_dir/"
+            break
+        fi
+    done
+    unset _icu_dir
+fi
 EOF
         return 0
     fi
@@ -131,6 +141,16 @@ export PATH=\$PATH:\$DOTNET_ROOT:\$DOTNET_ROOT/tools
 # OpenHarmony sandbox: /tmp is read-only; the runtime reads TMPDIR via Path.GetTempPath().
 export TMPDIR="\${TMPDIR:-\$HOME/.tmp}"
 mkdir -p "\$TMPDIR" 2>/dev/null || true
+# Full globalization: point ICU at the installed or system ICU data directory when present.
+if [ -z "\${ICU_DATA:-}" ]; then
+    for _icu_dir in "\$DOTNET_ROOT/icu" /system/usr/icu; do
+        if [ -f "\$_icu_dir/icudt72l.dat" ] || [ -f "\$_icu_dir/icudt74l.dat" ]; then
+            export ICU_DATA="\$_icu_dir/"
+            break
+        fi
+    done
+    unset _icu_dir
+fi
 EOF
     info "env vars added to ${pf}"
 }

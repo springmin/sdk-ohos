@@ -71,20 +71,17 @@
     },
     "openharmony-arm": {
       "#import": [
-        "openharmony",
-        "linux-musl-arm"
+        "openharmony"
       ]
     },
     "openharmony-arm64": {
       "#import": [
-        "openharmony",
-        "linux-musl-arm64"
+        "openharmony"
       ]
     },
     "openharmony-x64": {
       "#import": [
-        "openharmony",
-        "linux-musl-x64"
+        "openharmony"
       ]
     },
     "openbsd": {
