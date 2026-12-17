@@ -40,6 +40,7 @@ RUNTIME_REPO="${RUNTIME_REPO:-}"
 WORK="${WORK:-}"
 FEED="${FEED:-}"
 LOG="${LOG:-}"
+WORKLOAD_BUNDLE="${WORKLOAD_BUNDLE:-${OHOS_WORKLOAD_BUNDLE:-}}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --sdk-repo=*)     SDK_REPO="${1#*=}"; shift ;;
@@ -51,6 +52,7 @@ while [ $# -gt 0 ]; do
     --rid=*)          RID="${1#*=}"; shift ;;
     --config=*)       CONFIG="${1#*=}"; shift ;;
     --buildid=*)      BUILDID="${1#*=}"; shift ;;
+    --workload-bundle=*) WORKLOAD_BUNDLE="${1#*=}"; shift ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -90,6 +92,43 @@ verify_sdk_tarball_arch() {
   local tarball="$1"
   python3 "$SDK_ARCH_CHECK" verify "$tarball" \
     || die "SDK tarball $tarball contains a foreign-architecture dotnet-aot library"
+}
+
+# The SDK host runs full globalization without an invariant default. Ship both
+# OpenHarmony API-band ICU asset sets (72.1 for API 20, 74.2 for API 26+) from
+# the pinned workload bundle in icu/<release>/; the installer profile selects
+# the matching band and adds the staged libraries to LD_LIBRARY_PATH.
+SDK_ICU_LAYOUT="$SCRIPT_DIR/sdk-icu-layout.py"
+resolve_workload_bundle() {
+  if [ -n "$WORKLOAD_BUNDLE" ]; then
+    printf '%s\n' "$WORKLOAD_BUNDLE"
+    return 0
+  fi
+  local candidate=""
+  candidate="$(ls -t "$WORK"/openharmony-workload-*.tar.gz 2>/dev/null | head -1 || true)"
+  if [ -z "$candidate" ]; then
+    candidate="$(ls -t "$(dirname "$SDK_REPO")"/ohos-workload/dist/openharmony-workload-*.tar.gz 2>/dev/null | head -1 || true)"
+  fi
+  [ -n "$candidate" ] && printf '%s\n' "$candidate"
+}
+
+stage_sdk_icu_assets() {
+  local tarball="$1" bundle
+  bundle="$(resolve_workload_bundle)"
+  [ -n "$bundle" ] || die "no pinned workload bundle for ICU host assets (pass --workload-bundle=<file> or set OHOS_WORKLOAD_BUNDLE)"
+  [ -e "$bundle" ] || die "workload bundle not found: $bundle"
+  info "staging OpenHarmony ICU host assets from $(basename "$bundle")"
+  python3 "$SDK_ICU_LAYOUT" stage \
+    --bundle "$bundle" \
+    --layout "$SDK_REPO/artifacts/bin/redist/$CONFIG/dotnet" \
+    --tarball "$tarball" \
+    || die "failed to stage OpenHarmony ICU host assets from $bundle"
+}
+
+verify_sdk_tarball_icu() {
+  local tarball="$1"
+  python3 "$SDK_ICU_LAYOUT" verify --tarball "$tarball" \
+    || die "SDK tarball $tarball does not carry validated OpenHarmony ICU host assets"
 }
 
 # The SDK's shared framework must carry the source-built static OpenSSL 3.6.5
@@ -181,17 +220,19 @@ python3 "$SCRIPT_DIR/patch-msbuild-pipe.py" \
   --sdk-root "$SDK_REPO" --config "$CONFIG" --rid "$RID" \
   --dotnet "$MSBUILD_PIPE_PATCHER_DOTNET" --patcher "$MSBUILD_PIPE_PATCHER" \
   || die "MSBuild named-pipe patch failed"
-# pre-sign the SDK tarball (every ELF in the redist: dotnet host + all so).
 # The shipping tarball is the only SDK artifact stage 5 collects and CI
 # publishes, so a successful sdk build that produced none is a failed stage:
-# fail closed. (In the monolith the false `[ -n ]` guard was the tail of stage4,
-# so set -e aborted the run with exit 1; the selfsign stage appended later must
-# not turn that abort into a green run - test-packsplit-equivalence.sh pins it.)
+# fail closed before staging host ICU assets or signing.
 sdk_tb=$(find "$SDK_REPO/artifacts" -maxdepth 5 -name "dotnet-sdk-*-$RID.tar.gz" | head -1)
 [ -n "$sdk_tb" ] || die "SDK build produced no dotnet-sdk-*-$RID.tar.gz shipping tarball under $SDK_REPO/artifacts"
+stage_sdk_icu_assets "$sdk_tb"
+# pre-sign the SDK tarball (every ELF in the redist: dotnet host + all so,
+# including the staged ICU libraries).
 verify_sdk_tarball_arch "$sdk_tb"
 verify_sdk_crypto_shim "$sdk_tb"
+verify_sdk_tarball_icu "$sdk_tb"
 sign_all "$sdk_tb"
+verify_sdk_tarball_icu "$sdk_tb"
 
 # ---- 5. selfsign release assets (prebuilt signing tools) --------------------
 # The sdk release ships the prebuilt signing tools the installer consumes:

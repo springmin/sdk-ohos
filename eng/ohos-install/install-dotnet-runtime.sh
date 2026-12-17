@@ -163,13 +163,22 @@ setup_profile() {
         grep -q 'ICU_DATA' "$pf" 2>/dev/null || cat >> "$pf" <<EOF
 # Full globalization: point ICU at the installed or system ICU data directory when present.
 if [ -z "\${ICU_DATA:-}" ]; then
-    for _icu_dir in "\$DOTNET_ROOT/icu" /system/usr/icu; do
+    _icu_release=""
+    if command -v param >/dev/null 2>&1; then
+        _icu_api="\$(param get const.ohos.apiversion 2>/dev/null || true)"
+        case "\$_icu_api" in
+            20|20.*) _icu_release="OpenHarmony-v6.0.0.1-Release" ;;
+            "") ;;
+            *) _icu_release="OpenHarmony-v6.1-Release" ;;
+        esac
+    fi
+    for _icu_dir in \${_icu_release:+"\$DOTNET_ROOT/icu/\$_icu_release"} "\$DOTNET_ROOT/icu" "\$DOTNET_ROOT/icu/OpenHarmony-v6.1-Release" "\$DOTNET_ROOT/icu/OpenHarmony-v6.0.0.1-Release" /system/usr/icu; do
         if [ -f "\$_icu_dir/icudt72l.dat" ] || [ -f "\$_icu_dir/icudt74l.dat" ]; then
             export ICU_DATA="\$_icu_dir/"
             break
         fi
     done
-    unset _icu_dir
+    unset _icu_release _icu_api _icu_dir
 fi
 EOF
         grep -q 'OpenHarmony ICU library path' "$pf" 2>/dev/null || cat >> "$pf" <<EOF
@@ -200,13 +209,22 @@ export TMPDIR="\${TMPDIR:-\$HOME/.tmp}"
 mkdir -p "\$TMPDIR" 2>/dev/null || true
 # Full globalization: point ICU at the installed or system ICU data directory when present.
 if [ -z "\${ICU_DATA:-}" ]; then
-    for _icu_dir in "\$DOTNET_ROOT/icu" /system/usr/icu; do
+    _icu_release=""
+    if command -v param >/dev/null 2>&1; then
+        _icu_api="\$(param get const.ohos.apiversion 2>/dev/null || true)"
+        case "\$_icu_api" in
+            20|20.*) _icu_release="OpenHarmony-v6.0.0.1-Release" ;;
+            "") ;;
+            *) _icu_release="OpenHarmony-v6.1-Release" ;;
+        esac
+    fi
+    for _icu_dir in \${_icu_release:+"\$DOTNET_ROOT/icu/\$_icu_release"} "\$DOTNET_ROOT/icu" "\$DOTNET_ROOT/icu/OpenHarmony-v6.1-Release" "\$DOTNET_ROOT/icu/OpenHarmony-v6.0.0.1-Release" /system/usr/icu; do
         if [ -f "\$_icu_dir/icudt72l.dat" ] || [ -f "\$_icu_dir/icudt74l.dat" ]; then
             export ICU_DATA="\$_icu_dir/"
             break
         fi
     done
-    unset _icu_dir
+    unset _icu_release _icu_api _icu_dir
 fi
 # OpenHarmony ICU library path: prefer libraries staged next to ICU_DATA.
 if [ -n "\${ICU_DATA:-}" ]; then

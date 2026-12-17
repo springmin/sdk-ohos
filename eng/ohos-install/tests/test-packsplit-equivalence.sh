@@ -51,6 +51,40 @@ done
 mkdir -p "$BASE/ndk" "$BASE/openssl/lib" "$BASE/icu/lib"
 : > "$BASE/openssl/lib/libcrypto.a"
 
+# Stage-4 now embeds both API-band ICU asset sets from the pinned workload
+# bundle into the SDK tarball; give the stubbed build a valid fixture bundle so
+# the real helper runs and the differential remains about packaging flow.
+python3 - "$BASE/icu-bundle" "$BASE/openharmony-workload-test.tar.gz" <<'PY'
+import hashlib, os, struct, sys, tarfile
+root, out = sys.argv[1:3]
+releases = {
+    "OpenHarmony-v6.0.0.1-Release": ("72.1", "icudt72l.dat", b"icu72"),
+    "OpenHarmony-v6.1-Release": ("74.2", "icudt74l.dat", b"icu74"),
+}
+elf = bytearray(64)
+elf[0:4] = b"\x7fELF"
+elf[4], elf[5], elf[6] = 2, 1, 1
+struct.pack_into("<H", elf, 18, 183)
+for release, (version, data_name, data) in releases.items():
+    d = os.path.join(root, "icu", release)
+    os.makedirs(d, exist_ok=True)
+    files = {"libhmicuuc.z.so": bytes(elf), "libhmicui18n.z.so": bytes(elf), data_name: data}
+    lines = ["info|%s|%s|%s" % (version, release, data_name)]
+    for kind, name, cls, machine in (
+        ("lib", "libhmicuuc.z.so", 2, 183),
+        ("lib", "libhmicui18n.z.so", 2, 183),
+        ("data", data_name, 0, 0),
+    ):
+        value = files[name]
+        lines.append("%s|%s|%s|%d|%d|%d" % (
+            kind, name, hashlib.sha256(value).hexdigest(), len(value), cls, machine))
+    for name, value in files.items():
+        open(os.path.join(d, name), "wb").write(value)
+    open(os.path.join(d, "manifest.txt"), "w").write("\n".join(lines) + "\n")
+with tarfile.open(out, "w:gz") as t:
+    t.add(os.path.join(root, "icu"), arcname="icu")
+PY
+
 # fake SDK checkout: build.sh stub creates the shipping tarball; redist dir so
 # the prune path is exercised
 cat > "$BASE/sdk-repo/build.sh" <<'EOF'
@@ -134,6 +168,7 @@ run_case() { # <case-name> <variant> <with-rtver 0|1> [extra args...]
     SDK_REPO="$BASE/sdk-repo" RUNTIME_REPO="$BASE/runtime-repo" ASCORE_REPO="$BASE/ascore-repo" \
     WORK="$w" LOG="$w/build.log" \
     OHOS_NDK_HOME="$BASE/ndk" OPENSSL_DIR="$BASE/openssl" ICU_DIR="$BASE/icu" \
+    OHOS_WORKLOAD_BUNDLE="$BASE/openharmony-workload-test.tar.gz" \
     DOTNET=/bin/true \
     bash "$BASE/scripts-$variant/build/build-ohos-all.sh" \
       --stage-only=4 --buildid=20260928.1 "$@" > "$root/stdout" 2> "$root/stderr"
@@ -164,6 +199,8 @@ norm() { # <case-name> <file> -> stdout
        s| /p:DotNetFinalVersionKind=release||g" "$2" \
     | sed -e '/^==> staged selfsign-linux-x64$/d' \
           -e '/^==> static crypto shim OK /d' \
+          -e '/^==> staging OpenHarmony ICU host assets/d' \
+          -e '/^sdk-icu-layout: /d' \
           -e '/^==> selfsign-ohos-arm64 publish disabled/d' \
           -e '/^==> done (log: /d' \
     | "${abort_filter[@]}" \

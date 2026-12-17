@@ -83,3 +83,7 @@ jobs:
       - name: OpenSSL PIC guard
         if: ${{ !cancelled() }}
         run: sh eng/ohos-install/tests/test-openssl-pic-guard.sh
+
+      - name: SDK ICU asset layout and full-globalization profile
+        if: ${{ !cancelled() }}
+        run: sh eng/ohos-install/tests/test-sdk-icu-assets.sh
