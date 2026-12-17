@@ -336,6 +336,8 @@ jobs:
             echo "REFERENCE_RUNTIME_PACK_VERSION=$REFERENCE_RUNTIME_PACK_VERSION"
             echo "HOST_PACK_BRANCH_VERSION=$HOST_PACK_BRANCH_VERSION"
             echo "HOST_PACK_DNCENG_DOTNET11_VERSION=$HOST_PACK_DNCENG_DOTNET11_VERSION"
+            echo "WORKLOAD_BUNDLE_VERSION=$WORKLOAD_BUNDLE_VERSION"
+            echo "WORKLOAD_BUNDLE_SHA256=$WORKLOAD_BUNDLE_SHA256"
             echo "GH_USER=$GH_USER"
           } >> "$GITHUB_ENV"
           echo "buildid=$BUILDID rid=$RID crossgen2=$STOCK_CROSSGEN2_VERSION"
@@ -644,6 +646,16 @@ jobs:
             aspnetcore/artifacts/packages/Release/Shipping
           key: ${{ steps.stage-shas.outputs.asp_key }}-${{ steps.env-digests.outputs.key_suffix }}
 
+      - name: Fetch pinned workload bundle (SDK host ICU assets)
+        if: ${{ !inputs.skip_sdk }}
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/openharmony-workload-${WORKLOAD_BUNDLE_VERSION}.tar.gz"
+          url="https://github.com/${GH_USER}/sdk-ohos/releases/download/workload-${WORKLOAD_BUNDLE_VERSION}/openharmony-workload-${WORKLOAD_BUNDLE_VERSION}.tar.gz"
+          curl -fL --retry 3 --connect-timeout 20 -o "$bundle" "$url"
+          printf '%s  %s\n' "$WORKLOAD_BUNDLE_SHA256" "$bundle" | sha256sum -c -
+          echo "OHOS_WORKLOAD_BUNDLE=$bundle" >> "$GITHUB_ENV"
+
       - name: Build runtime -> aspnetcore -> sdk
         run: |
           set +e
@@ -659,6 +671,14 @@ jobs:
           echo "--- build markers (crossgen2 probe / framework R2R / aspnetcore R2R / in-tree R2R / PGO) ---"
           grep -aE "crossgen2 probe|framework R2R|aspnetcore R2R|in-tree R2R|PGO mibc|re-versioning host pack" /tmp/build.log | tail -40 || true
           exit $rc
+
+      - name: Verify the SDK artifact removes global invariant and ships ICU assets
+        if: ${{ !inputs.skip_sdk }}
+        run: |
+          set -euo pipefail
+          tb="$(ls sdk/artifacts/packages/Release/Shipping/dotnet-sdk-*-openharmony-arm64.tar.gz | head -1)"
+          [ -n "$tb" ] || { echo "::error::SDK tarball missing"; exit 1; }
+          sh sdk/eng/ohos-install/verify-sdk-artifact.sh "$tb"
 
       - name: Save runtime stage cache
         # Save after a successful build. Both saves run before the artifact
