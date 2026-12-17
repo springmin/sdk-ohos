@@ -916,6 +916,21 @@ if [ -z "\${ICU_DATA:-}" ]; then
     unset _icu_dir
 fi
 EOF
+        grep -q 'OpenHarmony ICU library path' "$pf" 2>/dev/null || cat >> "$pf" <<EOF
+# OpenHarmony ICU library path: prefer libraries staged next to ICU_DATA.
+if [ -n "\${ICU_DATA:-}" ]; then
+    _icu_dir="\${ICU_DATA%/}"
+    if [ -n "\$_icu_dir" ]; then
+        if [ -f "\$_icu_dir/libhmicuuc.z.so" ] || [ -f "\$_icu_dir/libhmicui18n.z.so" ]; then
+            case ":\${LD_LIBRARY_PATH:-}:" in
+                *":\$_icu_dir:"*) ;;
+                *) export LD_LIBRARY_PATH="\$_icu_dir\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}" ;;
+            esac
+        fi
+    fi
+    unset _icu_dir
+fi
+EOF
         return 0
     fi
     cat >> "$pf" <<EOF
@@ -934,6 +949,19 @@ if [ -z "\${ICU_DATA:-}" ]; then
             break
         fi
     done
+    unset _icu_dir
+fi
+# OpenHarmony ICU library path: prefer libraries staged next to ICU_DATA.
+if [ -n "\${ICU_DATA:-}" ]; then
+    _icu_dir="\${ICU_DATA%/}"
+    if [ -n "\$_icu_dir" ]; then
+        if [ -f "\$_icu_dir/libhmicuuc.z.so" ] || [ -f "\$_icu_dir/libhmicui18n.z.so" ]; then
+            case ":\${LD_LIBRARY_PATH:-}:" in
+                *":\$_icu_dir:"*) ;;
+                *) export LD_LIBRARY_PATH="\$_icu_dir\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}" ;;
+            esac
+        fi
+    fi
     unset _icu_dir
 fi
 EOF

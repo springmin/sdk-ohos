@@ -84,6 +84,19 @@ if [ -z "${ICU_DATA:-}" ]; then
     done
     unset _icu_dir
 fi
+# Prefer ICU libraries staged beside ICU_DATA (SDK install layout).
+if [ -n "${ICU_DATA:-}" ]; then
+    _icu_dir="${ICU_DATA%/}"
+    if [ -n "$_icu_dir" ]; then
+        if [ -f "$_icu_dir/libhmicuuc.z.so" ] || [ -f "$_icu_dir/libhmicui18n.z.so" ]; then
+            case ":${LD_LIBRARY_PATH:-}:" in
+                *":$_icu_dir:"*) ;;
+                *) export LD_LIBRARY_PATH="$_icu_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ;;
+            esac
+        fi
+    fi
+    unset _icu_dir
+fi
 
 # sign every ELF under runfile that lacks a .codesign section
 sign_runfile() {
