@@ -22,7 +22,7 @@
 # it is verified before first use and a mismatch is fatal. Without the pin the
 # fallback runs with a warning (selfsign remains the preferred path).
 #
-# Since 2026-08-26 the SDK embeds all OpenHarmony fixes (W^X, ICU-invariant, NUMA
+# Since 2026-08-26 the SDK embeds all OpenHarmony fixes (W^X, NUMA
 # probe skip, TMPDIR shared memory, auto-codesign of build outputs), and the
 # SDK tarball includes the ASP.NET Core runtime. Installing the SDK alone is
 # sufficient for both building and running (including ASP.NET Core apps).

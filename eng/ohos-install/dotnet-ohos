@@ -4,7 +4,7 @@
 # Since 2026-08-26 the SDK/runtime embed all fixes natively (see
 # documentation/ohos-install/OHOS-内嵌修复-变更记录.md):
 #   - SIGSYS (get_mempolicy)  -> runtime numasupport.cpp TARGET_OPENHARMONY guard
-#   - W^X / ICU               -> baked into SDK runtimeconfig (EnableWriteXorExecute, Invariant)
+#   - W^X                     -> baked into SDK runtimeconfig (EnableWriteXorExecute)
 #   - /tmp shared memory      -> runtime SharedMemoryManager honors TMPDIR
 #   - codesign of build outputs -> OpenHarmonyCodesign MSBuild task (AfterTargets Build/Publish)
 #   - child-process env       -> OpenHarmonyEnvironmentDefaults in Program/ExecuteCore
@@ -70,9 +70,20 @@ fi
 export DOTNET_ROOT
 export TMPDIR
 export DOTNET_EnableWriteXorExecute=0
-export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 export DOTNET_NOLOGO=1
+# The runtime's OpenHarmony ICU backend loads the device libhmicuuc.z.so/libhmicui18n.z.so and
+# reads the installed ICU data directory when present. Invariant globalization is an explicit
+# opt-out (DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1), never a CLI default.
+if [ -z "${ICU_DATA:-}" ]; then
+    for _icu_dir in "$DOTNET_ROOT/icu" /system/usr/icu; do
+        if [ -f "$_icu_dir/icudt72l.dat" ] || [ -f "$_icu_dir/icudt74l.dat" ]; then
+            export ICU_DATA="$_icu_dir/"
+            break
+        fi
+    done
+    unset _icu_dir
+fi
 
 # sign every ELF under runfile that lacks a .codesign section
 sign_runfile() {
