@@ -24,7 +24,7 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   condition: replace with the official ICU transport/feed contract when available.
 - `eng/ohos-install/tests/test-sdk-icu-assets.sh`,
   `.github/workflows/ohos-install-tests.yml`, and the artifact step in
-  `.github/workflows/ohos-full-build.yml`: offline/CI regression gates for the above (31 checks
+  `.github/workflows/ohos-full-build.yml`: offline/CI regression gates for the above (32 checks
   in the offline suite). Exit condition: remove only when an upstream/transport gate covers the
   same contract.
 - Static OpenSSL 3.5.10 LTS + `OPENSSL_PIC` baseline: `test-openssl-pic-guard.sh` and
@@ -37,7 +37,7 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
 
 ## Local validation (2026-12-17)
 
-- `eng/ohos-install/tests/test-sdk-icu-assets.sh`: 31 passed, 0 failed (all three lines).
+- `eng/ohos-install/tests/test-sdk-icu-assets.sh`: 32 passed, 0 failed (all three lines).
 - `eng/ohos-install/tests/test-packsplit-equivalence.sh`: 6/6 cases OK (all three lines;
   11.0.102 and 11.0.101-r8 harnesses refreshed to match their stage-4 option set).
 - `dotnet --info`, `dotnet build`, child env (`DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=unset`)
