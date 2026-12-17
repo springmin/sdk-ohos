@@ -31,9 +31,9 @@ public class OpenHarmonyEnvironmentDefaultsTests
     {
         var defaults = OpenHarmonyEnvironmentDefaults.Defaults.ToDictionary(d => d.Name, d => d.Value);
 
-        defaults.Should().HaveCount(4);
+        defaults.Should().HaveCount(3);
         defaults.Should().Contain("DOTNET_EnableWriteXorExecute", "0");
-        defaults.Should().Contain("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "1");
+        defaults.Should().NotContainKey("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT");
         defaults.Should().Contain(EnvironmentVariableNames.TELEMETRY_OPTOUT, "1");
         defaults.Should().Contain(EnvironmentVariableNames.DOTNET_NOLOGO, "1");
     }

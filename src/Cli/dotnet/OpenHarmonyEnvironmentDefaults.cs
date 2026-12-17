@@ -5,9 +5,9 @@ namespace Microsoft.DotNet.Cli;
 
 /// <summary>
 /// OpenHarmony sandbox defaults for processes spawned by the CLI. The sandbox blocks JIT W^X
-/// mprotect and ships no ICU; baked runtimeconfig options cover the SDK's own processes,
-/// and these environment defaults cover every child process (MSBuild, csc, apphosts) that
-/// inherits the CLI's environment. Only active on OpenHarmony.
+/// mprotect and requires the runtime's OpenHarmony ICU backend; baked runtimeconfig options
+/// cover the SDK's own processes, and these environment defaults cover every child process
+/// (MSBuild, csc, apphosts) that inherits the CLI's environment. Only active on OpenHarmony.
 /// </summary>
 internal static class OpenHarmonyEnvironmentDefaults
 {
@@ -19,7 +19,6 @@ internal static class OpenHarmonyEnvironmentDefaults
     internal static (string Name, string Value)[] Defaults { get; } =
     {
         ("DOTNET_EnableWriteXorExecute", "0"),
-        ("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "1"),
         (EnvironmentVariableNames.TELEMETRY_OPTOUT, "1"),
         (EnvironmentVariableNames.DOTNET_NOLOGO, "1"),
     };

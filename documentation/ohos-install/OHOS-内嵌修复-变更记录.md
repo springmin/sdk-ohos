@@ -80,7 +80,8 @@ export TMPDIR=/data/storage/el2/base/tmp   # 需要可写值；安装脚本会�
 ```
 
 说明：
-- **SDK 自身进程**：runtimeconfig 已烘焙 W^X=off + Invariant=true，无需 env
+- **SDK 自身进程**：runtimeconfig 已烘焙 W^X=off；完整 globalization 由 OpenHarmony ICU 后端提供
+  （2026-12-17 起不再默认 Invariant，显式 opt-out 仍可用 `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`）
 - **构建产物（apphost/自包含）**：`Build`/`Publish` 后自动 codesign，无需 `sign_runfile`
 - **file-based app**：`dotnet run file.cs` 产物同样自动签名
 - **`dotnet-ohos` wrapper 与 `libnuma-shim.so` 不再需要**：shim 与源码已于 2026-09-16 移除；wrapper 保留但不再注入 LD_PRELOAD，仅用于旧 SDK 的环境变量与签名兼容
@@ -93,7 +94,7 @@ export TMPDIR=/data/storage/el2/base/tmp   # 需要可写值；安装脚本会�
 | ohos 交叉编译 `numasupport.cpp.o`：`NUMASupportInitialize` 空桩、零 syscall | ✅ |
 | C# `ElfSelfSigner` vs rust `selfsign`：全新签名、force 重签 | 字节级一致 |
 | `OpenHarmonyCodesign` task 经真实 MSBuild：ohos RID 签名全部 ELF、非 ELF 跳过；linux-x64 RID 不触发 | ✅ |
-| redist runtimeconfig 烘焙（OSName=ohos）→ `EnableWriteXorExecute=false` + `Invariant=true` | ✅ |
+| redist runtimeconfig 烘焙（OSName=ohos）→ `EnableWriteXorExecute=false`（2026-12-17 移除 Invariant 默认） | ✅ |
 | `EnableWriteXorExecute` 属性映射 → runtimeconfig configProperties | ✅ |
 
 ## 5. 遗留
@@ -129,3 +130,19 @@ SDK 构建默认 `IncludeAspNetCoreRuntime=false`（runtime 单独分发）。�
 （8-19），本次仅重打包修 runtimeconfig；若 aspnetcore 源码更新需重新交叉编译后重复本步骤。
 aspnetcore 仓库构建时用 `-p:MicrosoftInternalRuntimeAspNetCoreTransportVersion=11.0.0-dev` 会在
 restore 阶段因 transport 包无 dev 版本而失败（plan 问题 1），故采用重打包方案。
+
+
+---
+
+## 5. 2026-12-17：取消全局 Invariant 默认（完整 Globalization）
+
+`runtime-ohos` 的 `System.Globalization.Native` 增加 OpenHarmony ICU 后端：加载设备/HAP
+`libhmicuuc.z.so` / `libhmicui18n.z.so`（按 versioned symbol 探测），设置/读取 `ICU_DATA`。
+据此移除 SDK/CLI 的全局 invariant 默认：
+
+- `src/Cli/dotnet/OpenHarmonyEnvironmentDefaults.cs` 不再设置 `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT`。
+- `src/Layout/redist/redist.csproj` runtimeconfig 不再烘焙 `System.Globalization.Invariant=true`。
+- `eng/ohos-install/dotnet-ohos`、`install-dotnet-ohos.sh` 与 `install-dotnet-runtime.sh` 不再默认 invariant；在安装布局或
+  `/system/usr/icu` 存在 `icudt*.dat` 时导出 `ICU_DATA`。
+- 仅在显式配置 `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`（或应用设置
+  `InvariantGlobalization=true`）时使用 invariant。
