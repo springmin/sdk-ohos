@@ -253,19 +253,32 @@ printf 'ICU_DATA=%s\nLD_LIBRARY_PATH=%s\n' "${ICU_DATA:-}" "${LD_LIBRARY_PATH:-}
 EOF
 chmod +x "$ROOT_SDK/dotnet"
 
+PROFILE_HELPER="$TMP/profile-helper.sh"
+if [ -f "$OHOS_DIR/postinstall.sh" ]; then
+    cp "$OHOS_DIR/postinstall.sh" "$PROFILE_HELPER"
+    PROFILE_FILES="postinstall.sh install-dotnet-runtime.sh dotnet-ohos"
+else
+    {
+        printf 'info() { :; }\nwarn_echo() { :; }\n'
+        sed -n '/^setup_profile() {/,/^}/p' "$OHOS_DIR/install-dotnet-ohos.sh"
+    } > "$PROFILE_HELPER"
+    PROFILE_FILES="install-dotnet-ohos.sh install-dotnet-runtime.sh dotnet-ohos"
+fi
+
 run_profile_case() { # <api> <want-release>
     mkdir -p "$TMP/home-$1"
+    ln -sfn "$ROOT_SDK" "$TMP/home-$1/.dotnet"
     : > "$TMP/home-$1/.profile"
-    INSTALL_DIR="$ROOT_SDK" sh -c '. "$1/postinstall.sh"; setup_profile "$2" "$3"' _ "$OHOS_DIR" "$TMP/home-$1/.profile" "$ROOT_SDK" >/dev/null 2>&1
+    INSTALL_DIR="$ROOT_SDK" sh -c '. "$1"; setup_profile "$2" "$3"' _ "$PROFILE_HELPER" "$TMP/home-$1/.profile" "$ROOT_SDK" >/dev/null 2>&1
     out="$(env -i HOME="$TMP/home-$1" PATH="$STUB_BIN:/usr/bin:/bin" FAKE_API="$1" \
         sh -c '. "$1"; printf "ICU=%s\nLIB=%s\n" "${ICU_DATA:-}" "${LD_LIBRARY_PATH:-}"' \
         _ "$TMP/home-$1/.profile")"
     case "$out" in
-        *"ICU=$ROOT_SDK/icu/$2/"*) pass "profile selects $2 on API $1" ;;
+        *"ICU="*"/icu/$2/"*) pass "profile selects $2 on API $1" ;;
         *) fail "profile selects $2 on API $1: $out" ;;
     esac
     case "$out" in
-        *"LIB=$ROOT_SDK/icu/$2"*) pass "profile adds ICU/$2 to LD_LIBRARY_PATH on API $1" ;;
+        *"LIB="*"/icu/$2"*) pass "profile adds ICU/$2 to LD_LIBRARY_PATH on API $1" ;;
         *) fail "profile adds ICU/$2 to LD_LIBRARY_PATH on API $1: $out" ;;
     esac
 }
@@ -274,7 +287,7 @@ run_profile_case 26 OpenHarmony-v6.1-Release
 
 mkdir -p "$TMP/home-override"
 : > "$TMP/home-override/.profile"
-INSTALL_DIR="$ROOT_SDK" sh -c '. "$1/postinstall.sh"; setup_profile "$2" "$3"' _ "$OHOS_DIR" "$TMP/home-override/.profile" "$ROOT_SDK" >/dev/null 2>&1
+INSTALL_DIR="$ROOT_SDK" sh -c '. "$1"; setup_profile "$2" "$3"' _ "$PROFILE_HELPER" "$TMP/home-override/.profile" "$ROOT_SDK" >/dev/null 2>&1
 out="$(env -i HOME="$TMP/home-override" PATH="$STUB_BIN:/usr/bin:/bin" FAKE_API=20 ICU_DATA=/custom/icu \
     sh -c '. "$1"; printf "%s" "${ICU_DATA:-}"' _ "$TMP/home-override/.profile")"
 [ "$out" = "/custom/icu" ] && pass "profile preserves an explicit ICU_DATA override" \
@@ -299,7 +312,7 @@ grep -q -- '--workload-bundle=' "$OHOS_DIR/build/pack-sdk.sh" \
 grep -q 'sdk-icu-layout.py' "$OHOS_DIR/build/pack-sdk.sh" \
     && pass "pack-sdk.sh invokes the ICU layout helper" \
     || fail "pack-sdk.sh does not invoke sdk-icu-layout.py"
-for f in postinstall.sh install-dotnet-runtime.sh dotnet-ohos; do
+for f in $PROFILE_FILES; do
     if grep -q 'OpenHarmony-v6.0.0.1-Release' "$OHOS_DIR/$f" && \
        grep -q 'OpenHarmony-v6.1-Release' "$OHOS_DIR/$f"; then
         pass "$f knows both ICU API bands"
