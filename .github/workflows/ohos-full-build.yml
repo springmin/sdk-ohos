@@ -654,6 +654,7 @@ jobs:
           url="https://github.com/${GH_USER}/sdk-ohos/releases/download/workload-${WORKLOAD_BUNDLE_VERSION}/openharmony-workload-${WORKLOAD_BUNDLE_VERSION}.tar.gz"
           curl -fL --retry 3 --connect-timeout 20 -o "$bundle" "$url"
           printf '%s  %s\n' "$WORKLOAD_BUNDLE_SHA256" "$bundle" | sha256sum -c -
+          python3 sdk/eng/ohos-install/build/sdk-icu-layout.py stage --bundle "$bundle" >/dev/null
           echo "OHOS_WORKLOAD_BUNDLE=$bundle" >> "$GITHUB_ENV"
 
       - name: Build runtime -> aspnetcore -> sdk
