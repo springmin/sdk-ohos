@@ -41,6 +41,7 @@ WORK="${WORK:-}"
 FEED="${FEED:-}"
 LOG="${LOG:-}"
 WORKLOAD_BUNDLE="${WORKLOAD_BUNDLE:-${OHOS_WORKLOAD_BUNDLE:-}}"
+ICU_ASSET_DIR="${ICU_ASSET_DIR:-${OHOS_WORKLOAD_ICU_DIR:-}}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --sdk-repo=*)     SDK_REPO="${1#*=}"; shift ;;
@@ -53,6 +54,7 @@ while [ $# -gt 0 ]; do
     --config=*)       CONFIG="${1#*=}"; shift ;;
     --buildid=*)      BUILDID="${1#*=}"; shift ;;
     --workload-bundle=*) WORKLOAD_BUNDLE="${1#*=}"; shift ;;
+    --icu-asset-dir=*) ICU_ASSET_DIR="${1#*=}"; shift ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -113,16 +115,26 @@ resolve_workload_bundle() {
 }
 
 stage_sdk_icu_assets() {
-  local tarball="$1" bundle
-  bundle="$(resolve_workload_bundle)"
-  [ -n "$bundle" ] || die "no pinned workload bundle for ICU host assets (pass --workload-bundle=<file> or set OHOS_WORKLOAD_BUNDLE)"
-  [ -e "$bundle" ] || die "workload bundle not found: $bundle"
-  info "staging OpenHarmony ICU host assets from $(basename "$bundle")"
+  local tarball="$1" source
+  if [ -n "$ICU_ASSET_DIR" ]; then
+    [ -d "$ICU_ASSET_DIR" ] || die "ICU asset directory not found: $ICU_ASSET_DIR"
+    info "staging OpenHarmony ICU host assets from $ICU_ASSET_DIR"
+    python3 "$SDK_ICU_LAYOUT" stage \
+      --asset-dir "$ICU_ASSET_DIR" \
+      --layout "$SDK_REPO/artifacts/bin/redist/$CONFIG/dotnet" \
+      --tarball "$tarball" \
+      || die "failed to stage OpenHarmony ICU host assets from $ICU_ASSET_DIR"
+    return 0
+  fi
+  source="$(resolve_workload_bundle)"
+  [ -n "$source" ] || die "no pinned workload bundle for ICU host assets (pass --workload-bundle=<file> or --icu-asset-dir=<dir>, or set OHOS_WORKLOAD_BUNDLE)"
+  [ -e "$source" ] || die "workload bundle not found: $source"
+  info "staging OpenHarmony ICU host assets from $(basename "$source")"
   python3 "$SDK_ICU_LAYOUT" stage \
-    --bundle "$bundle" \
+    --bundle "$source" \
     --layout "$SDK_REPO/artifacts/bin/redist/$CONFIG/dotnet" \
     --tarball "$tarball" \
-    || die "failed to stage OpenHarmony ICU host assets from $bundle"
+    || die "failed to stage OpenHarmony ICU host assets from $source"
 }
 
 verify_sdk_tarball_icu() {
