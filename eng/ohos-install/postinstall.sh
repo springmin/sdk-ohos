@@ -120,6 +120,8 @@ setup_profile() {
 # OpenHarmony sandbox: /tmp is read-only; the runtime reads TMPDIR via Path.GetTempPath().
 export TMPDIR="\${TMPDIR:-\$HOME/.tmp}"
 mkdir -p "\$TMPDIR" 2>/dev/null || true
+EOF
+        grep -q 'ICU_DATA' "$pf" 2>/dev/null || cat >> "$pf" <<EOF
 # Full globalization: point ICU at the installed or system ICU data directory when present.
 if [ -z "\${ICU_DATA:-}" ]; then
     for _icu_dir in "\$DOTNET_ROOT/icu" /system/usr/icu; do
@@ -128,6 +130,21 @@ if [ -z "\${ICU_DATA:-}" ]; then
             break
         fi
     done
+    unset _icu_dir
+fi
+EOF
+        grep -q 'OpenHarmony ICU library path' "$pf" 2>/dev/null || cat >> "$pf" <<EOF
+# OpenHarmony ICU library path: prefer libraries staged next to ICU_DATA.
+if [ -n "\${ICU_DATA:-}" ]; then
+    _icu_dir="\${ICU_DATA%/}"
+    if [ -n "\$_icu_dir" ]; then
+        if [ -f "\$_icu_dir/libhmicuuc.z.so" ] || [ -f "\$_icu_dir/libhmicui18n.z.so" ]; then
+            case ":\${LD_LIBRARY_PATH:-}:" in
+                *":\$_icu_dir:"*) ;;
+                *) export LD_LIBRARY_PATH="\$_icu_dir\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}" ;;
+            esac
+        fi
+    fi
     unset _icu_dir
 fi
 EOF
@@ -149,6 +166,19 @@ if [ -z "\${ICU_DATA:-}" ]; then
             break
         fi
     done
+    unset _icu_dir
+fi
+# OpenHarmony ICU library path: prefer libraries staged next to ICU_DATA.
+if [ -n "\${ICU_DATA:-}" ]; then
+    _icu_dir="\${ICU_DATA%/}"
+    if [ -n "\$_icu_dir" ]; then
+        if [ -f "\$_icu_dir/libhmicuuc.z.so" ] || [ -f "\$_icu_dir/libhmicui18n.z.so" ]; then
+            case ":\${LD_LIBRARY_PATH:-}:" in
+                *":\$_icu_dir:"*) ;;
+                *) export LD_LIBRARY_PATH="\$_icu_dir\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}" ;;
+            esac
+        fi
+    fi
     unset _icu_dir
 fi
 EOF
