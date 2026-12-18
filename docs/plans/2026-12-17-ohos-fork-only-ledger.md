@@ -115,4 +115,8 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
 - CI fix (2026-12-18): `ohos-release-mirror.yml` now keeps local `SRC`/`DST` variables in
   the tag-resolution step while still exporting them to `GITHUB_ENV`; the previous
   `set -u` reference failed on every release-event run triggered by workload release
-  edits (workload mirroring and nightly runs).
+  edits (workload mirroring and nightly runs). The newest-workload selector now matches
+  both stable and preview versioned releases (choosing `workload-1.0.15` over the stale
+  `preview.34`). Verified via workflow_dispatch with a non-matching asset prefix (all
+  three matrix jobs passed); the legacy `v11.0.100-openharmony` release was restored to
+  its pre-smoke assets and `-ohos` sums after the smoke run mirrored `preview.34`.
