@@ -101,3 +101,13 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   the API 23 ICU/platform band boundary, shared API band props, and the generic
   ICU profile lookup; `versions.env` dev/r8 pins were updated. The earlier
   full-build run 50200969199 used the pre-repack 1.0.15 artifact.
+
+- Repacked workload bundles (2026-12-18, second refresh): `workload-1.0.14` SHA-256
+  `7ab6509383d7a674136fb34907c776a0c1113fca13a63deae6e83a62a56a613b` and
+  `workload-1.0.15` SHA-256 `dffe64364074f5c8e65226e7052b8d634bbd995e698e4be87f4a782c61ecb113`
+  (`workload-latest` refreshed to 1.0.15), mirrored to `ohos-workload`. The bundles carry the
+  xUnit v3 4.0.4 / Microsoft.Testing.Platform 2.5.3 (MTP v2) test host, adapter and `ohostest`
+  template, the glibc-safe `_GNU_SOURCE` host ICU helper, synced preview.28 shell/abc templates,
+  the A7 launch-guard expectation update, and the refreshed sdk-ohos RID-graph sync pin.
+  Validation on dev/r8: `test-sdk-icu-assets.sh` 57/57 and `test-clean-machine-plan.sh` OK
+  (dev workload 1.0.14, r8 workload 1.0.15).
