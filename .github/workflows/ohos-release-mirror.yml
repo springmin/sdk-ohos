@@ -160,7 +160,7 @@ jobs:
           # Newest versioned workload release; the rolling workload-latest tag is
           # skipped on purpose (same bytes, no version in the name).
           WL_TAG="$(gh release list --repo "$OWNER/$REPO" --limit 100 --json tagName,publishedAt \
-            --jq 'map(select(.tagName | test("^workload-[0-9]+\\.[0-9]+\\.[0-9]+-preview\\.[0-9]+$"))) | sort_by(.publishedAt) | last | .tagName')"
+            --jq 'map(select(.tagName | test("^workload-[0-9]+\\.[0-9]+\\.[0-9]+(-preview\\.[0-9]+)?$"))) | sort_by(.publishedAt) | last | .tagName')"
           if [ -z "$WL_TAG" ] || [ "$WL_TAG" = "null" ]; then
             echo "WORKLOAD: no workload-<version> release found; nothing to mirror"
             exit 0
