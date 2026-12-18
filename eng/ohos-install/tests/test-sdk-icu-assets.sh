@@ -191,6 +191,39 @@ if [ $? -eq 0 ]; then pass "tarball carries both ICU bands and preserves existin
 out="$(python3 "$TOOL" verify --layout "$TMP/redist/dotnet" --tarball "$TMP/sdk.tar.gz" 2>&1)"; rc=$?
 expect_rc "$rc" 0 "verify accepts staged layout and tarball" "$out"
 
+# Signing appends a .codesign section to the ICU libraries; the manifest hashes
+# must then be refreshed before verification accepts the signed tarball.
+cp "$TMP/sdk.tar.gz" "$TMP/sdk-signed.tar.gz"
+python3 - "$TMP/sdk-signed.tar.gz" <<'PYSIGN'
+import copy, io, os, sys, tarfile
+path = sys.argv[1]
+with tarfile.open(path, "r:gz") as src:
+    members = src.getmembers()
+    files = {m.name: src.extractfile(m).read() for m in members if m.isfile()}
+new_path = path + ".new"
+with tarfile.open(new_path, "w:gz") as dst:
+    for m in members:
+        if not m.isfile():
+            dst.addfile(m)
+            continue
+        data = files[m.name]
+        if m.name.startswith("icu/") and m.name.endswith(".z.so"):
+            data = data + b".codesign\x00" + b"\x00" * 32
+        info = copy.copy(m)
+        info.size = len(data)
+        dst.addfile(info, io.BytesIO(data))
+os.replace(new_path, path)
+PYSIGN
+out="$(python3 "$TOOL" verify --tarball "$TMP/sdk-signed.tar.gz" 2>&1)"; rc=$?
+expect_rc "$rc" 1 "verify rejects signed ICU libraries before manifest refresh" "$out"
+out="$(python3 "$TOOL" refresh-signed --tarball "$TMP/sdk-signed.tar.gz" 2>&1)"; rc=$?
+expect_rc "$rc" 0 "refresh-signed updates the ICU manifest after signing" "$out"
+out="$(python3 "$TOOL" verify --tarball "$TMP/sdk-signed.tar.gz" 2>&1)"; rc=$?
+expect_rc "$rc" 0 "verify accepts signed ICU libraries after manifest refresh" "$out"
+out="$(python3 "$TOOL" refresh-signed --tarball "$TMP/sdk.tar.gz" 2>&1)"; rc=$?
+expect_rc "$rc" 1 "refresh-signed rejects unsigned ICU libraries" "$out"
+expect_msg "$out" ".codesign" "unsigned refresh failure names .codesign"
+
 # ---- 2. fail-closed validation ---------------------------------------------
 before="$(sha256sum "$TMP/sdk.tar.gz" | cut -d' ' -f1)"
 for case in tampered badelf one; do
@@ -315,6 +348,9 @@ grep -q -- '--icu-asset-dir=' "$OHOS_DIR/build/pack-sdk.sh" \
 grep -q 'sdk-icu-layout.py' "$OHOS_DIR/build/pack-sdk.sh" \
     && pass "pack-sdk.sh invokes the ICU layout helper" \
     || fail "pack-sdk.sh does not invoke sdk-icu-layout.py"
+grep -q 'refresh-signed --tarball' "$OHOS_DIR/build/pack-sdk.sh" \
+    && pass "pack-sdk.sh refreshes the ICU manifest after pre-signing" \
+    || fail "pack-sdk.sh does not refresh the signed ICU manifest"
 for f in $PROFILE_FILES; do
     if grep -q 'OpenHarmony-v6.0.0.1-Release' "$OHOS_DIR/$f" && \
        grep -q 'OpenHarmony-v6.1-Release' "$OHOS_DIR/$f"; then
