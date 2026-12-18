@@ -54,3 +54,14 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   (`resource packs` are not released yet). `pack-sdk.sh` fails closed on bundles without ICU
   assets; the workload bundle workflow now downloads and SHA-256-checks the pinned ICU asset
   tarball (`workload-icu-assets-1`) before packing and can mirror the release to `sdk-ohos`.
+
+## Closeout local validation (2026-12-18)
+
+- `test-sdk-icu-assets.sh`: 32 passed, 0 failed on dev, 11.0.102 and
+  11.0.101-r8. `test-clean-machine-plan.sh`: dev OK (workload 1.0.14), r8 OK
+  (workload 1.0.15), 11.0.102 OK with the still-pending 1.0.8 pin.
+- Dispatched `ohos-full-build.yml` validation run `50193829502` on
+  `release/ohos-11.0.101-r8` with `runtime_ref=release/ohos-11.0.1`,
+  `aspnetcore_ref=release/ohos-11.0.1`, `upload_release=false` (full SDK
+  packaging + ICU artifact gate; `skip_sdk=false`). Result is recorded in the
+  workflow run; this run does not publish releases.
