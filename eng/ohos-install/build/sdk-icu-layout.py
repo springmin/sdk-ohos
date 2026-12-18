@@ -15,12 +15,20 @@ entry (size, SHA-256, ELF class/machine for the shared libraries), writes the
 layout directory and overlays the same files into the SDK shipping tarball.
 verify checks the tarball or layout again after signing.
 
+After the SDK tarball is code-signed, the two ICU shared libraries gain a
+.codesign section and no longer match the unsigned manifest history. The
+refresh-signed command re-seals only the hashes/sizes of those signed ELF libs
+in the tarball's icu/<release>/manifest.txt (the data file and version metadata
+stay unchanged) after checking that the libs carry .codesign.
+
 Usage:
   sdk-icu-layout.py stage  --bundle <bundle.tar.gz|dir> --layout <redist/dotnet> --tarball <sdk.tar.gz>
   sdk-icu-layout.py stage  --asset-dir <dir> --layout <redist/dotnet> --tarball <sdk.tar.gz>
   sdk-icu-layout.py verify --tarball <sdk.tar.gz> [--layout <redist/dotnet>]
+  sdk-icu-layout.py refresh-signed --tarball <sdk.tar.gz>
 """
 import argparse
+import copy
 import hashlib
 import io
 import os
@@ -414,6 +422,95 @@ def cmd_stage(args):
     return 0
 
 
+def tarinfo_for_data(member, data):
+    info = copy.copy(member)
+    info.size = len(data)
+    return info
+
+
+def refresh_signed_manifest(tarball):
+    """Update lib hashes/sizes in icu/<release>/manifest.txt after ELF signing."""
+    with tarfile.open(tarball, "r:gz") as tar:
+        members = tar.getmembers()
+        icu = {}
+        manifests = {}
+        for member in members:
+            name = normalize_member(member.name)
+            parts = name.split("/")
+            if len(parts) == 3 and parts[0] == "icu" and member.isfile():
+                data = tar.extractfile(member).read()
+                if parts[2] == "manifest.txt":
+                    manifests[parts[1]] = data
+                else:
+                    icu.setdefault(parts[1], {})[parts[2]] = data
+    updated = {}
+    for release in REQUIRED_RELEASES:
+        if release not in icu or release not in manifests:
+            raise ValidationError("SDK tarball is missing icu/%s files" % release)
+        files = icu[release]
+        try:
+            manifest_text = manifests[release].decode("utf-8")
+        except UnicodeDecodeError:
+            raise ValidationError("%s/manifest.txt is not UTF-8" % release)
+        entries = parse_manifest(manifest_text, release, "%s/" % release)
+        if set(files) != set(entries):
+            raise ValidationError("%s: ICU file set does not match manifest" % release)
+        for lib in EXPECTED_LIBS:
+            data = files[lib]
+            if b".codesign\x00" not in data:
+                raise ValidationError(
+                    "%s/%s: signed ELF asset lacks a .codesign section" % (release, lib)
+                )
+        lines = []
+        for raw in manifest_text.splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                lines.append(raw)
+                continue
+            parts = line.split("|")
+            if parts[0] == "lib":
+                name = parts[1]
+                data = files[name]
+                parts[2] = sha256_bytes(data)
+                parts[3] = str(len(data))
+                lines.append("|".join(parts))
+            else:
+                lines.append(raw)
+        refreshed = ("\n".join(lines) + "\n").encode("utf-8")
+        new_files = dict(files)
+        new_files["manifest.txt"] = refreshed
+        validate_release_dir(new_files, release)
+        updated[release] = refreshed
+    tmp_fd, new_tar = tempfile.mkstemp(
+        prefix=".sdk-icu-resign-", suffix=".tar.gz", dir=os.path.dirname(os.path.abspath(tarball))
+    )
+    os.close(tmp_fd)
+    try:
+        with tarfile.open(tarball, "r:gz") as src, tarfile.open(new_tar, "w:gz") as dst:
+            for member in src:
+                name = normalize_member(member.name)
+                parts = name.split("/")
+                if len(parts) == 3 and parts[0] == "icu" and parts[2] == "manifest.txt" and member.isfile():
+                    data = updated[parts[1]]
+                    dst.addfile(tarinfo_for_data(member, data), io.BytesIO(data))
+                elif member.isfile():
+                    dst.addfile(member, io.BytesIO(src.extractfile(member).read()))
+                else:
+                    dst.addfile(member)
+        st = os.stat(tarball)
+        shutil.move(new_tar, tarball)
+        os.chmod(tarball, stat.S_IMODE(st.st_mode))
+    finally:
+        if os.path.exists(new_tar):
+            os.unlink(new_tar)
+
+
+def cmd_refresh_signed(args):
+    refresh_signed_manifest(args.tarball)
+    print("sdk-icu-layout: refreshed signed ICU manifest in %s" % args.tarball)
+    return 0
+
+
 def cmd_verify(args):
     if args.tarball:
         load_assets_from_tarball(args.tarball)
@@ -443,6 +540,11 @@ def main():
     verify.add_argument("--tarball", help="SDK shipping tarball (.tar.gz)")
     verify.add_argument("--layout", help="SDK redist layout root")
     verify.set_defaults(func=cmd_verify)
+
+    refresh = sub.add_parser("refresh-signed",
+                             help="refresh ICU manifest hashes after signing ICU libs in a tarball")
+    refresh.add_argument("--tarball", help="SDK shipping tarball (.tar.gz)")
+    refresh.set_defaults(func=cmd_refresh_signed)
 
     args = parser.parse_args()
     try:

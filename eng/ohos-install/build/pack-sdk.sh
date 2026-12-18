@@ -239,11 +239,15 @@ sdk_tb=$(find "$SDK_REPO/artifacts" -maxdepth 5 -name "dotnet-sdk-*-$RID.tar.gz"
 [ -n "$sdk_tb" ] || die "SDK build produced no dotnet-sdk-*-$RID.tar.gz shipping tarball under $SDK_REPO/artifacts"
 stage_sdk_icu_assets "$sdk_tb"
 # pre-sign the SDK tarball (every ELF in the redist: dotnet host + all so,
-# including the staged ICU libraries).
+# including the staged ICU libraries). Signing appends .codesign to those
+# libraries, so refresh the tarball's ICU manifest hashes/sizes before the
+# post-sign validation (the unsigned manifest was verified above).
 verify_sdk_tarball_arch "$sdk_tb"
 verify_sdk_crypto_shim "$sdk_tb"
 verify_sdk_tarball_icu "$sdk_tb"
 sign_all "$sdk_tb"
+python3 "$SDK_ICU_LAYOUT" refresh-signed --tarball "$sdk_tb" \
+  || die "failed to refresh the signed ICU manifest in $sdk_tb"
 verify_sdk_tarball_icu "$sdk_tb"
 
 # ---- 5. selfsign release assets (prebuilt signing tools) --------------------
