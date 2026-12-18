@@ -120,3 +120,10 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   `preview.34`). Verified via workflow_dispatch with a non-matching asset prefix (all
   three matrix jobs passed); the legacy `v11.0.100-openharmony` release was restored to
   its pre-smoke assets and `-ohos` sums after the smoke run mirrored `preview.34`.
+
+- Release asset audit / AOT mirror (2026-12-18): refreshed `aot-packs-11.0.0` from
+  `v11.0.0-openharmony` via `ohos-refresh-aot-mirror.yml` run `50230970295` (backup tag
+  `aot-packs-11.0.0-backup-20261218`), adding the missing linux-x64 ILCompiler pack and
+  matching the current runtime `Microsoft.DotNet.ILCompiler.11.0.0.nupkg`;
+  `eng/ohos-install/audit-release-assets.sh` now passes on both dev (workload 1.0.14) and
+  r8 (workload 1.0.15) with all release/workload/AOT digests pinned in `versions.env`.
