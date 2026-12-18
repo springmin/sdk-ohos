@@ -57,11 +57,26 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
 
 ## Closeout local validation (2026-12-18)
 
-- `test-sdk-icu-assets.sh`: 32 passed, 0 failed on dev, 11.0.102 and
-  11.0.101-r8. `test-clean-machine-plan.sh`: dev OK (workload 1.0.14), r8 OK
-  (workload 1.0.15), 11.0.102 OK with the still-pending 1.0.8 pin.
-- Dispatched `ohos-full-build.yml` validation run `50193829502` on
-  `release/ohos-11.0.101-r8` with `runtime_ref=release/ohos-11.0.1`,
-  `aspnetcore_ref=release/ohos-11.0.1`, `upload_release=false` (full SDK
-  packaging + ICU artifact gate; `skip_sdk=false`). Result is recorded in the
-  workflow run; this run does not publish releases.
+- `test-sdk-icu-assets.sh`: 38 passed, 0 failed on dev, 11.0.102 and
+  11.0.101-r8 (including the refresh-signed contract). `test-clean-machine-plan.sh`:
+  dev OK (workload 1.0.14), r8 OK (workload 1.0.15), 11.0.102 OK with the
+  still-pending 1.0.8 pin.
+- First `ohos-full-build.yml` validation run `50193829502` on
+  `release/ohos-11.0.101-r8` reached the SDK stage (ICU staging, static crypto
+  shim and tarball build all passed) then failed the post-sign ICU manifest
+  check: ELF signing appends `.codesign` to the ICU libraries (for example
+  `.z.so` 1944536 -> 1951760 bytes), so their hashes/sizes no longer match the
+  unsigned workload manifest. Fixed across all SDK lines by adding
+  `sdk-icu-layout.py refresh-signed` (requires `.codesign` and re-seals only
+  the lib rows of `icu/<release>/manifest.txt` after `sign_all`) and calling it
+  in `pack-sdk.sh` before the post-sign verification. Commits:
+  r8 `4bd54a7390`, dev `50683e9ab1`, 11.0.102 `532ec88db5`.
+- Re-dispatched validation run `50200969199` on `release/ohos-11.0.101-r8`
+  (`runtime_ref=release/ohos-11.0.1`, `aspnetcore_ref=release/ohos-11.0.1`,
+  `skip_sdk=false`, `upload_release=false`): completed **success**; steps
+  `Verify the built runtime embeds the pinned OpenSSL` (OpenSSL 3.5.10 + PIC)
+  and `Verify the SDK artifact removes global invariant and ships ICU assets`
+  both passed (`sdk-artifact: PASS`), and artifact
+  `ohos-build-openharmony-arm64-50200969199` (528,248,894 bytes, SHA-256
+  `6b95db8dd1ae605c994d0bdf9ba81d6747b39d820d822843f23d4bdbc9ad1d31`) was
+  uploaded. Release upload remained disabled; this was validation only.
