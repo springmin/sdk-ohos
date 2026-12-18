@@ -76,7 +76,7 @@ die()  { printf 'ERROR: %s\n' "$*" | tee -a "$LOG" >&2; exit 1; }
 . "$SCRIPT_DIR/ohos-sign-common.sh"
 
 # ---- stage-4 helpers (moved from build-ohos-all.sh) -------------------------
-# openharmony has no NativeAOT toolchain, so PublishDotnetAot is gated off and the
+# OpenHarmony does not publish dotnet-aot yet (PublishDotnetAot is gated off), so the
 # build does not produce libdotnet-aot. The redist layout under artifacts/bin/redist
 # is reused between builds and is never cleaned, so a stale copy (for example an
 # x86-64 library from a host-RID build or a dotnet-aot test run on the build machine)

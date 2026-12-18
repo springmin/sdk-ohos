@@ -23,7 +23,7 @@
 #    framework dlls). OpenHarmony-only (fork crossgen2_inbuild hangs; no PGO
 #    data). Intentional deviation.
 #  - aspnetcore: os-name=openharmony passes through (no whitelist); PublishReadyToRun=false
-#    + NativeAotSupported=false are OpenHarmony kill switches; PublicBaseURL local server
+#    is the OpenHarmony policy switch; PublicBaseURL local server
 #    stands in for ci.dot.net feeds. Version overrides replace darc pins.
 #  - sdk: no -pack (SDK assemblies stay IL; official R2Rs them) and
 #    IncludeAspNetCoreRuntime=false (ASP.NET Core ships in the separate
@@ -49,8 +49,8 @@
 # / GitHub release-asset digest). Unverifiable downloads are refused unless
 # ALLOW_UNVERIFIED=1 (insecure).
 #
-# Verification (P1-2): openharmony builds no NativeAOT payload, so the SDK must not
-# contain a dotnet-aot native library. Stale copies are pruned from the reused redist
+# Verification (P1-2): the SDK layout does not publish dotnet-aot for openharmony yet, so the
+# SDK must not contain a dotnet-aot native library. Stale copies are pruned from the reused redist
 # layout before the build and the packaged tarball is checked before it is signed
 # (see check-sdk-arch.py).
 #
@@ -1834,7 +1834,7 @@ stage3() {
     -p:IncludeComponentsWebAssets=false \
     --projects "$(pwd)/src/Framework/App.Runtime/src/aspnetcore-runtime.proj" \
     -p:PublicBaseURL="http://localhost:$ASSET_PORT/" \
-    -p:PublishReadyToRun=false -p:NativeAotSupported=false \
+    -p:PublishReadyToRun=false \
     -p:RestoreAdditionalProjectSources="$FEED" \
     -p:RuntimeIdentifierGraphPath="$ridgraph" \
     -p:MicrosoftNETCoreAppRefPackageVersion="$rtver" \
