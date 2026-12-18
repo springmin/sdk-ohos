@@ -111,3 +111,8 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   the A7 launch-guard expectation update, and the refreshed sdk-ohos RID-graph sync pin.
   Validation on dev/r8: `test-sdk-icu-assets.sh` 57/57 and `test-clean-machine-plan.sh` OK
   (dev workload 1.0.14, r8 workload 1.0.15).
+
+- CI fix (2026-12-18): `ohos-release-mirror.yml` now keeps local `SRC`/`DST` variables in
+  the tag-resolution step while still exporting them to `GITHUB_ENV`; the previous
+  `set -u` reference failed on every release-event run triggered by workload release
+  edits (workload mirroring and nightly runs).

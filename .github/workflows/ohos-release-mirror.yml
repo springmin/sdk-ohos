@@ -74,9 +74,12 @@ jobs:
             sdk) VERSION="$SDK_VERSION" ;;
             *) echo "unknown band: $BAND" >&2; exit 2 ;;
           esac
-          echo "SRC=v$VERSION-ohos" >> "$GITHUB_ENV"
-          echo "DST=v$VERSION-openharmony" >> "$GITHUB_ENV"
-          echo "mirroring v$VERSION-ohos -> v$VERSION-openharmony"
+          SRC="v$VERSION-ohos"
+          DST="v$VERSION-openharmony"
+          export SRC DST
+          echo "SRC=$SRC" >> "$GITHUB_ENV"
+          echo "DST=$DST" >> "$GITHUB_ENV"
+          echo "mirroring $SRC -> $DST"
 
       # The distribution releases are created here on first sight so a new
       # version line does not need a manual `gh release create` before the
