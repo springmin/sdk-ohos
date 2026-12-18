@@ -843,8 +843,9 @@
     $(OutputPath) - the sdk/$(Version) part of the layout - is reused across builds and is not
     cleaned, so a libdotnet-aot native library built earlier for a different RID (for example a
     linux-x64 host build or test run sharing the same checkout) can survive in it. Where this
-    build does not publish dotnet-aot (_ShouldPublishDotnetAot is false: openharmony and
-    linux-musl have no NativeAOT toolchain, and the target OS must match the host OS), the stale
+    build does not publish dotnet-aot (_ShouldPublishDotnetAot is false: openharmony
+    dotnet-aot publishing is not enabled yet, linux-musl has no wired NativeAOT toolchain,
+    and the target OS must match the host OS), the stale
     library must not be packaged into the SDK archive: the CLI muxer looks for libdotnet-aot in
     the SDK directory on every startup and would try - and fail - to load a foreign-architecture
     library (on an arm64 device: "Failed to load .../libdotnet-aot.so, error: Error loading

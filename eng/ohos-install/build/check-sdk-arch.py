@@ -4,9 +4,9 @@
 Background
 ----------
 The SDK layout under artifacts/bin/redist/<config>/ is reused between builds and
-the SDK build does not remove stale files from it. OpenHarmony has no NativeAOT
-toolchain, so `_ShouldPublishDotnetAot` is false and the build intentionally does
-not produce the dotnet-aot native library. A copy left behind by an earlier
+the SDK build does not remove stale files from it. OpenHarmony does not publish
+dotnet-aot yet (`_ShouldPublishDotnetAot` is false), so the build intentionally
+does not produce the dotnet-aot native library. A copy left behind by an earlier
 host-RID build or a local dotnet-aot test run therefore survives in the layout
 and gets archived into the release tarball. The CoreCLR muxer looks for that
 library next to dotnet.dll on every startup, tries to load it, and prints
