@@ -922,13 +922,15 @@ if [ -z "\${ICU_DATA:-}" ]; then
                 ;;
         esac
     fi
-    for _icu_dir in \${_icu_release:+"\$DOTNET_ROOT/icu/\$_icu_release"} "\$DOTNET_ROOT/icu" "\$DOTNET_ROOT/icu/OpenHarmony-v6.1-Release" "\$DOTNET_ROOT/icu/OpenHarmony-v6.0.0.1-Release" /system/usr/icu; do
-        if [ -f "\$_icu_dir/icudt72l.dat" ] || [ -f "\$_icu_dir/icudt74l.dat" ]; then
-            export ICU_DATA="\$_icu_dir/"
-            break
-        fi
+    for _icu_dir in \${_icu_release:+"\$DOTNET_ROOT/icu/\$_icu_release"} "\$DOTNET_ROOT/icu" "\$DOTNET_ROOT"/icu/* /system/usr/icu; do
+        for _icu_data in "\$_icu_dir"/icudt*.dat; do
+            if [ -f "\$_icu_data" ]; then
+                export ICU_DATA="\$_icu_dir/"
+                break 2
+            fi
+        done
     done
-    unset _icu_release _icu_api _icu_dir
+    unset _icu_release _icu_api _icu_dir _icu_data
 fi
 EOF
         grep -q 'OpenHarmony ICU library path' "$pf" 2>/dev/null || cat >> "$pf" <<EOF
@@ -973,13 +975,15 @@ if [ -z "\${ICU_DATA:-}" ]; then
                 ;;
         esac
     fi
-    for _icu_dir in \${_icu_release:+"\$DOTNET_ROOT/icu/\$_icu_release"} "\$DOTNET_ROOT/icu" "\$DOTNET_ROOT/icu/OpenHarmony-v6.1-Release" "\$DOTNET_ROOT/icu/OpenHarmony-v6.0.0.1-Release" /system/usr/icu; do
-        if [ -f "\$_icu_dir/icudt72l.dat" ] || [ -f "\$_icu_dir/icudt74l.dat" ]; then
-            export ICU_DATA="\$_icu_dir/"
-            break
-        fi
+    for _icu_dir in \${_icu_release:+"\$DOTNET_ROOT/icu/\$_icu_release"} "\$DOTNET_ROOT/icu" "\$DOTNET_ROOT"/icu/* /system/usr/icu; do
+        for _icu_data in "\$_icu_dir"/icudt*.dat; do
+            if [ -f "\$_icu_data" ]; then
+                export ICU_DATA="\$_icu_dir/"
+                break 2
+            fi
+        done
     done
-    unset _icu_release _icu_api _icu_dir
+    unset _icu_release _icu_api _icu_dir _icu_data
 fi
 # OpenHarmony ICU library path: prefer libraries staged next to ICU_DATA.
 if [ -n "\${ICU_DATA:-}" ]; then
