@@ -92,3 +92,4 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   20.0 platform pack band and API 23-26 to the 26.0 band.
 - `test-sdk-icu-assets.sh`: 57 passed, 0 failed on dev, 11.0.102 and 11.0.101-r8, including
   profile/wrapper checks for API 20, 21, 22, 22.0, 23, 23.0, 24, 25 and 26.
+- Extensibility cleanup (2026-12-18): SDK shell profiles/wrappers now discover release directories via `$DOTNET_ROOT/icu/*` and any `icudt*.dat` data file instead of hard-coding the 72/74 release/data names; the API 23 selector remains the single threshold to extend for a new ICU band. See `ohos-workload/docs/openharmony-api-icu-extension.md`.

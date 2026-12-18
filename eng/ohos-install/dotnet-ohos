@@ -73,7 +73,7 @@ export DOTNET_EnableWriteXorExecute=0
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 export DOTNET_NOLOGO=1
 # The runtime's OpenHarmony ICU backend loads the staged device ICU libraries/data when present.
-# The SDK layout carries both API bands under icu/<release>/; pick the band for the running
+# The SDK layout carries the ICU API bands under icu/<release>/; pick the band for the running
 # OpenHarmony API (API 11-22 -> ICU 72.1, API 23+ -> ICU 74.2) and add its staged libraries to
 # LD_LIBRARY_PATH. Invariant globalization is an explicit opt-out
 # (DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1), never a CLI default.
@@ -93,13 +93,15 @@ if [ -z "${ICU_DATA:-}" ]; then
                 ;;
         esac
     fi
-    for _icu_dir in ${_icu_release:+"$DOTNET_ROOT/icu/$_icu_release"} "$DOTNET_ROOT/icu" "$DOTNET_ROOT/icu/OpenHarmony-v6.1-Release" "$DOTNET_ROOT/icu/OpenHarmony-v6.0.0.1-Release" /system/usr/icu; do
-        if [ -f "$_icu_dir/icudt72l.dat" ] || [ -f "$_icu_dir/icudt74l.dat" ]; then
-            export ICU_DATA="$_icu_dir/"
-            break
-        fi
+    for _icu_dir in ${_icu_release:+"$DOTNET_ROOT/icu/$_icu_release"} "$DOTNET_ROOT/icu" "$DOTNET_ROOT"/icu/* /system/usr/icu; do
+        for _icu_data in "$_icu_dir"/icudt*.dat; do
+            if [ -f "$_icu_data" ]; then
+                export ICU_DATA="$_icu_dir/"
+                break 2
+            fi
+        done
     done
-    unset _icu_release _icu_api _icu_dir
+    unset _icu_release _icu_api _icu_dir _icu_data
 fi
 # Prefer ICU libraries staged beside ICU_DATA (SDK install layout).
 if [ -n "${ICU_DATA:-}" ]; then
