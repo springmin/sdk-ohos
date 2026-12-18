@@ -16,8 +16,8 @@ needed) and prints a PASS/FAIL summary:
 - `test-sdk-icu-assets.sh` — SDK host ICU layout/profile contracts: validates both API-band
   assets from a pinned workload bundle (`build/sdk-icu-layout.py`), stages `icu/<release>/` into
   the redist layout and shipping tarball, verifies invariant-removal in SDK artifacts
-  (`verify-sdk-artifact.sh`), and checks API 20/26 `ICU_DATA`/`LD_LIBRARY_PATH` profile and
-  `dotnet-ohos` wrapper selection.
+  (`verify-sdk-artifact.sh`), and checks API 20-22/23+ `ICU_DATA`/`LD_LIBRARY_PATH` profile
+  and `dotnet-ohos` wrapper selection.
 - `test-packsplit-equivalence.sh` — stage-4 monolith vs split pipeline equivalence against stubbed
   checkouts (6 cases; recreates its scratch dir at startup, see the header for `OHOS_PACKSPLIT_*`
   env vars; the `no-tarball` case pins the fail-closed abort when the sdk build produces no

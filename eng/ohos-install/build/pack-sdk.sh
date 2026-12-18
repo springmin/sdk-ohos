@@ -97,7 +97,7 @@ verify_sdk_tarball_arch() {
 }
 
 # The SDK host runs full globalization without an invariant default. Ship both
-# OpenHarmony API-band ICU asset sets (72.1 for API 20, 74.2 for API 26+) from
+# OpenHarmony API-band ICU asset sets (72.1 for API 11-22, 74.2 for API 23+) from
 # the pinned workload bundle in icu/<release>/; the installer profile selects
 # the matching band and adds the staged libraries to LD_LIBRARY_PATH.
 SDK_ICU_LAYOUT="$SCRIPT_DIR/sdk-icu-layout.py"
