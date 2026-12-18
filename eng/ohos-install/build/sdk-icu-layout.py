@@ -6,8 +6,8 @@ OpenHarmony API band (the same assets the HAP targets stage into applications).
 The SDK host also runs full globalization without an invariant default, so the
 SDK tarball must carry both bands under <root>/icu/<release>/:
 
-  OpenHarmony-v6.0.0.1-Release  ICU 72.1 (icudt72l.dat, API 20)
-  OpenHarmony-v6.1-Release      ICU 74.2 (icudt74l.dat, API 26+)
+  OpenHarmony-v6.0.0.1-Release  ICU 72.1 (icudt72l.dat, API 11-22; supported 20-22)
+  OpenHarmony-v6.1-Release      ICU 74.2 (icudt74l.dat, API 23+)
 
 The assets are not duplicated in git. stage takes a pinned workload bundle
 (tar.gz or directory) or an explicit asset directory, validates every manifest

@@ -127,10 +127,16 @@ if [ -z "\${ICU_DATA:-}" ]; then
     _icu_release=""
     if command -v param >/dev/null 2>&1; then
         _icu_api="\$(param get const.ohos.apiversion 2>/dev/null || true)"
+        _icu_api="\${_icu_api%%.*}"
         case "\$_icu_api" in
-            20|20.*) _icu_release="OpenHarmony-v6.0.0.1-Release" ;;
-            "") ;;
-            *) _icu_release="OpenHarmony-v6.1-Release" ;;
+            ""|*[!0-9]*) ;;
+            *)
+                if [ "\$_icu_api" -ge 11 ] && [ "\$_icu_api" -lt 23 ]; then
+                    _icu_release="OpenHarmony-v6.0.0.1-Release"
+                elif [ "\$_icu_api" -ge 23 ]; then
+                    _icu_release="OpenHarmony-v6.1-Release"
+                fi
+                ;;
         esac
     fi
     for _icu_dir in \${_icu_release:+"\$DOTNET_ROOT/icu/\$_icu_release"} "\$DOTNET_ROOT/icu" "\$DOTNET_ROOT/icu/OpenHarmony-v6.1-Release" "\$DOTNET_ROOT/icu/OpenHarmony-v6.0.0.1-Release" /system/usr/icu; do
@@ -172,10 +178,16 @@ if [ -z "\${ICU_DATA:-}" ]; then
     _icu_release=""
     if command -v param >/dev/null 2>&1; then
         _icu_api="\$(param get const.ohos.apiversion 2>/dev/null || true)"
+        _icu_api="\${_icu_api%%.*}"
         case "\$_icu_api" in
-            20|20.*) _icu_release="OpenHarmony-v6.0.0.1-Release" ;;
-            "") ;;
-            *) _icu_release="OpenHarmony-v6.1-Release" ;;
+            ""|*[!0-9]*) ;;
+            *)
+                if [ "\$_icu_api" -ge 11 ] && [ "\$_icu_api" -lt 23 ]; then
+                    _icu_release="OpenHarmony-v6.0.0.1-Release"
+                elif [ "\$_icu_api" -ge 23 ]; then
+                    _icu_release="OpenHarmony-v6.1-Release"
+                fi
+                ;;
         esac
     fi
     for _icu_dir in \${_icu_release:+"\$DOTNET_ROOT/icu/\$_icu_release"} "\$DOTNET_ROOT/icu" "\$DOTNET_ROOT/icu/OpenHarmony-v6.1-Release" "\$DOTNET_ROOT/icu/OpenHarmony-v6.0.0.1-Release" /system/usr/icu; do
