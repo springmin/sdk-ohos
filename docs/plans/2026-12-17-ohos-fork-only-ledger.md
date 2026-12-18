@@ -127,3 +127,11 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   matching the current runtime `Microsoft.DotNet.ILCompiler.11.0.0.nupkg`;
   `eng/ohos-install/audit-release-assets.sh` now passes on both dev (workload 1.0.14) and
   r8 (workload 1.0.15) with all release/workload/AOT digests pinned in `versions.env`.
+
+- Full-build validation (2026-12-18): run `50229413714` on `release/ohos-11.0.101-r8`
+  (`runtime_ref=release/ohos-11.0.1`, `aspnetcore_ref=release/ohos-11.0.1`, `skip_sdk=false`,
+  `upload_release=false`) completed **success** using the repacked `workload-1.0.15` pin
+  (`dffe64364074f5c8e65226e7052b8d634bbd995e698e4be87f4a782c61ecb113`). The runtime OpenSSL
+  check and `verify-sdk-artifact.sh` gate passed (`sdk-artifact: PASS`); artifact
+  `ohos-build-openharmony-arm64-50229413714` (528,358,256 bytes, SHA-256
+  `841f64e6393e7282f58154b974b7e1494a2284cac6449f05ceea4d3f788faf54`) was uploaded.
