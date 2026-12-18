@@ -43,8 +43,14 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
 - `dotnet --info`, `dotnet build`, child env (`DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=unset`)
   and wrapper/`ICU_DATA` checks passed locally against the rebuilt host coreclr and clean
   app-local ICU assets; full SDK CLI redist rebuild remains for Linux CI.
-- Workload bundle pins: published `workload-1.0.3` (dev) and `workload-1.0.12` (r8) bundles
-  predate the ICU asset staging commit and carry no `icu/` assets; `workload-1.0.8` (11.0.2)
-  is not published (404). `pack-sdk.sh` now fails closed on such bundles; publish refreshed
-  bundles (and re-anchor `WORKLOAD_BUNDLE_SHA256`) or pass `--icu-asset-dir`/`OHOS_WORKLOAD_BUNDLE`
-  for a local build before dispatching `ohos-full-build.yml`.
+- Workload bundle pins refreshed with ICU assets: dev `workload-1.0.14`
+  (`966943b37f23e41e38d4362bc6ded51a8bfe9187f147b7e9ab994e00ba21b563`) and r8
+  `workload-1.0.15` (`ef88e5ce1abaa6bc37a70b4bd4f6e75e1ae11cdec571ca818fe48c3c7cded3d0`)
+  are published on `sdk-ohos` (and mirrored to `ohos-workload`), and `versions.env` pins are
+  updated. Both bundles carry the 6 staged ICU assets, the prebuilt host, the updated device/MTP
+  test host and the static-OpenSSL/servicing fixes; `workload-latest` points at 1.0.15. The
+  11.0.2 line still pins `1.0.8`, which is not published on `sdk-ohos` and predates ICU staging;
+  its refreshed bundle remains blocked on the official 11.0.2 runtime/aspnetcore packs
+  (`resource packs` are not released yet). `pack-sdk.sh` fails closed on bundles without ICU
+  assets; the workload bundle workflow now downloads and SHA-256-checks the pinned ICU asset
+  tarball (`workload-icu-assets-1`) before packing and can mirror the release to `sdk-ohos`.
