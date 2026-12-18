@@ -44,8 +44,8 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   and wrapper/`ICU_DATA` checks passed locally against the rebuilt host coreclr and clean
   app-local ICU assets; full SDK CLI redist rebuild remains for Linux CI.
 - Workload bundle pins refreshed with ICU assets: dev `workload-1.0.14`
-  (`966943b37f23e41e38d4362bc6ded51a8bfe9187f147b7e9ab994e00ba21b563`) and r8
-  `workload-1.0.15` (`ef88e5ce1abaa6bc37a70b4bd4f6e75e1ae11cdec571ca818fe48c3c7cded3d0`)
+  (`f6fd9c982c44a2f9984a236ae0c59b4bd699cd080a240c842c83d6c98a5eadd4`) and r8
+  `workload-1.0.15` (`598727fa095e526582ea10ba0efd4ab48d888cdba3603bbb4e22a10a870758ce`)
   are published on `sdk-ohos` (and mirrored to `ohos-workload`), and `versions.env` pins are
   updated. Both bundles carry the 6 staged ICU assets, the prebuilt host, the updated device/MTP
   test host and the static-OpenSSL/servicing fixes; `workload-latest` points at 1.0.15. The
@@ -93,3 +93,11 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
 - `test-sdk-icu-assets.sh`: 57 passed, 0 failed on dev, 11.0.102 and 11.0.101-r8, including
   profile/wrapper checks for API 20, 21, 22, 22.0, 23, 23.0, 24, 25 and 26.
 - Extensibility cleanup (2026-12-18): SDK shell profiles/wrappers now discover release directories via `$DOTNET_ROOT/icu/*` and any `icudt*.dat` data file instead of hard-coding the 72/74 release/data names; the API 23 selector remains the single threshold to extend for a new ICU band. See `ohos-workload/docs/openharmony-api-icu-extension.md`.
+
+- Repacked workload bundles (2026-12-18): `workload-1.0.14` now SHA-256
+  `f6fd9c982c44a2f9984a236ae0c59b4bd699cd080a240c842c83d6c98a5eadd4` and `workload-1.0.15` now SHA-256 `598727fa095e526582ea10ba0efd4ab48d888cdba3603bbb4e22a10a870758ce`, mirrored to
+  `ohos-workload`, with `workload-latest` refreshed to the rebuilt 1.0.15. Both
+  bundles now carry the `openharmonysdk` dependency key, API 20-26 support and
+  the API 23 ICU/platform band boundary, shared API band props, and the generic
+  ICU profile lookup; `versions.env` dev/r8 pins were updated. The earlier
+  full-build run 50200969199 used the pre-repack 1.0.15 artifact.
