@@ -74,9 +74,12 @@ jobs:
             sdk) VERSION="$SDK_VERSION" ;;
             *) echo "unknown band: $BAND" >&2; exit 2 ;;
           esac
-          echo "SRC=v$VERSION-ohos" >> "$GITHUB_ENV"
-          echo "DST=v$VERSION-openharmony" >> "$GITHUB_ENV"
-          echo "mirroring v$VERSION-ohos -> v$VERSION-openharmony"
+          SRC="v$VERSION-ohos"
+          DST="v$VERSION-openharmony"
+          export SRC DST
+          echo "SRC=$SRC" >> "$GITHUB_ENV"
+          echo "DST=$DST" >> "$GITHUB_ENV"
+          echo "mirroring $SRC -> $DST"
           # New lines (11.0.2+) never publish a -ohos source release. Skip
           # instead of failing the nightly job or creating an empty release.
           if ! gh release view "$SRC" --repo "${{ github.repository_owner }}/$REPO" >/dev/null 2>&1; then
