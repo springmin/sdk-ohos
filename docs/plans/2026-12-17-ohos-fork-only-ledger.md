@@ -24,7 +24,7 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   condition: replace with the official ICU transport/feed contract when available.
 - `eng/ohos-install/tests/test-sdk-icu-assets.sh`,
   `.github/workflows/ohos-install-tests.yml`, and the artifact step in
-  `.github/workflows/ohos-full-build.yml`: offline/CI regression gates for the above (32 checks
+  `.github/workflows/ohos-full-build.yml`: offline/CI regression gates for the above (57 checks
   in the offline suite). Exit condition: remove only when an upstream/transport gate covers the
   same contract.
 - Static OpenSSL 3.5.10 LTS + `OPENSSL_PIC` baseline: `test-openssl-pic-guard.sh` and
@@ -80,3 +80,15 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   `ohos-build-openharmony-arm64-50200969199` (528,248,894 bytes, SHA-256
   `6b95db8dd1ae605c994d0bdf9ba81d6747b39d820d822843f23d4bdbc9ad1d31`) was
   uploaded. Release upload remained disabled; this was validation only.
+
+## API 23 ICU band boundary update (2026-12-18)
+
+- ICU asset selection now uses the API 23 boundary instead of `API == 20`: API 11-22
+  (supported API 20-22) selects `OpenHarmony-v6.0.0.1-Release` (`icudt72l.dat`, ICU 72.1);
+  API 23+ selects `OpenHarmony-v6.1-Release` (`icudt74l.dat`, ICU 74.2). Updated the
+  `dotnet-ohos` wrapper, `postinstall.sh` / `install-dotnet-ohos.sh` embedded profiles,
+  `install-dotnet-runtime.sh`, and the layout/pack comments; the workload model adds
+  `TargetPlatformVersion` 21.0-25.0 (supported range 20.0-26.0), mapping API 20-22 to the
+  20.0 platform pack band and API 23-26 to the 26.0 band.
+- `test-sdk-icu-assets.sh`: 57 passed, 0 failed on dev, 11.0.102 and 11.0.101-r8, including
+  profile/wrapper checks for API 20, 21, 22, 22.0, 23, 23.0, 24, 25 and 26.
