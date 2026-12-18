@@ -11,8 +11,9 @@
 #   - verify-sdk-artifact.sh rejects baked-in System.Globalization.Invariant
 #     runtimeconfigs and DOTNET_SYSTEM_GLOBALIZATION_INVARIANT CLI defaults,
 #     and requires the validated ICU layout.
-#   - the installer profile and dotnet-ohos wrapper select ICU 72.1 on API 20
-#     and ICU 74.2 on API 26+ and add the staged libraries to LD_LIBRARY_PATH.
+#   - the installer profile and dotnet-ohos wrapper select ICU 72.1 on API 11-22
+#     (including 20/21/22) and ICU 74.2 on API 23+ and add the staged libraries
+#     to LD_LIBRARY_PATH.
 #
 # Usage: sh eng/ohos-install/tests/test-sdk-icu-assets.sh
 # ============================================================================
@@ -271,7 +272,7 @@ rm -rf "$TMP/root-no-icu/icu"
 out="$(sh "$VERIFY" "$TMP/root-no-icu" 2>&1)"; rc=$?
 expect_rc "$rc" 1 "verify-sdk-artifact rejects a root without ICU assets" "$out"
 
-# ---- 4. profile selection (API 20 -> 72.1, API 26 -> 74.2) -----------------
+# ---- 4. profile selection (API 11-22 -> 72.1, API 23+ -> 74.2) ------------
 STUB_BIN="$TMP/stub-bin"
 mkdir -p "$STUB_BIN"
 cat > "$STUB_BIN/param" <<'EOF'
@@ -316,6 +317,13 @@ run_profile_case() { # <api> <want-release>
     esac
 }
 run_profile_case 20 OpenHarmony-v6.0.0.1-Release
+run_profile_case 21 OpenHarmony-v6.0.0.1-Release
+run_profile_case 22 OpenHarmony-v6.0.0.1-Release
+run_profile_case 22.0 OpenHarmony-v6.0.0.1-Release
+run_profile_case 23 OpenHarmony-v6.1-Release
+run_profile_case 23.0 OpenHarmony-v6.1-Release
+run_profile_case 24 OpenHarmony-v6.1-Release
+run_profile_case 25 OpenHarmony-v6.1-Release
 run_profile_case 26 OpenHarmony-v6.1-Release
 
 mkdir -p "$TMP/home-override"
@@ -327,7 +335,14 @@ out="$(env -i HOME="$TMP/home-override" PATH="$STUB_BIN:/usr/bin:/bin" FAKE_API=
     || fail "profile clobbered an explicit ICU_DATA override: $out"
 
 # ---- 5. dotnet-ohos wrapper selects the API band ----------------------------
-for pair in "20 OpenHarmony-v6.0.0.1-Release" "26 OpenHarmony-v6.1-Release"; do
+for pair in \
+    "20 OpenHarmony-v6.0.0.1-Release" \
+    "21 OpenHarmony-v6.0.0.1-Release" \
+    "22 OpenHarmony-v6.0.0.1-Release" \
+    "23 OpenHarmony-v6.1-Release" \
+    "24 OpenHarmony-v6.1-Release" \
+    "25 OpenHarmony-v6.1-Release" \
+    "26 OpenHarmony-v6.1-Release"; do
     set -- $pair
     out="$(env -i HOME="$TMP" DOTNET_ROOT="$ROOT_SDK" PATH="$STUB_BIN:/usr/bin:/bin" FAKE_API="$1" \
         sh "$OHOS_DIR/dotnet-ohos" --version)"
