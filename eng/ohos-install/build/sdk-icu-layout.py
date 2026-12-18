@@ -15,11 +15,13 @@ entry (size, SHA-256, ELF class/machine for the shared libraries), writes the
 layout directory and overlays the same files into the SDK shipping tarball.
 verify checks the tarball or layout again after signing.
 
-After the SDK tarball is code-signed, the two ICU shared libraries gain a
+After the SDK tarball is code-signed, the ICU shared libraries gain a
 .codesign section and no longer match the unsigned manifest history. The
 refresh-signed command re-seals only the hashes/sizes of those signed ELF libs
 in the tarball's icu/<release>/manifest.txt (the data file and version metadata
-stay unchanged) after checking that the libs carry .codesign.
+stay unchanged) after checking that the libs carry .codesign. Add a new release
+to REQUIRED_RELEASES when extending the ICU bands; see
+ohos-workload/docs/openharmony-api-icu-extension.md.
 
 Usage:
   sdk-icu-layout.py stage  --bundle <bundle.tar.gz|dir> --layout <redist/dotnet> --tarball <sdk.tar.gz>
