@@ -127,6 +127,19 @@ jobs:
           echo "${{ inputs.workload_sha256 }}  $out" | sha256sum -c -
           echo "TMPDIR=$GITHUB_WORKSPACE/work/tmp" >> "$GITHUB_ENV"
 
+      - name: Download pinned official Windows host resolver source packs
+        run: |
+          set -euo pipefail
+          mkdir -p winruntime
+          base="https://github.com/springmin/sdk-ohos/releases/download/ci-winruntime-packs-12-alpha-26618"
+          for rid in win-x86 win-x64 win-arm64; do
+            curl -fL --retry 5 --connect-timeout 20 \
+              -o "winruntime/microsoft.netcore.app.runtime.$rid.12.0.0-alpha.1.26618.118.nupkg" \
+              "$base/microsoft.netcore.app.runtime.$rid.12.0.0-alpha.1.26618.118.nupkg"
+          done
+          curl -fL --retry 5 --connect-timeout 20 -o winruntime/SHA256SUMS "$base/SHA256SUMS"
+          (cd winruntime && sha256sum -c SHA256SUMS)
+
       - name: Build full product with standard runtime artifacts
         working-directory: sdk
         run: |
@@ -143,6 +156,7 @@ jobs:
             --config=Release \
             --buildid="${{ inputs.buildid }}" \
             --workload-bundle="$GITHUB_WORKSPACE/work/openharmony-workload-${{ inputs.workload_version }}.tar.gz" \
+            --host-resolver-source-dir="$GITHUB_WORKSPACE/winruntime" \
             --asset-port=8000 \
             2>&1 | tee "$GITHUB_WORKSPACE/evidence/full-build-console.log"
           rc=${PIPESTATUS[0]}
