@@ -173,6 +173,19 @@ done
 info() { printf '\n==> %s\n' "$*" | tee -a "$LOG"; }
 die()  { printf 'ERROR: %s\n' "$*" | tee -a "$LOG" >&2; exit 1; }
 
+# .NET 12+ version lines must use the standard runtime build outputs
+# (build-ohos-standard.sh). This historical pipeline manually re-assembles
+# ILCompiler/crossgen2/runtime packs and is retained only for <=11 servicing.
+_band_major="${VERSION_BAND%%.*}"
+case "$_band_major" in
+  ''|*[!0-9]*) ;;
+  *)
+    if [ "$_band_major" -ge 12 ] && [ "${ALLOW_LEGACY_RUNTIME_BUILD:-0}" != 1 ]; then
+      die "build-ohos-all.sh is the historical <=11 pack-reassembly pipeline; for .NET $_band_major use eng/ohos-install/build/build-ohos-standard.sh --runtime-feed <standard-runtime-feed> (set ALLOW_LEGACY_RUNTIME_BUILD=1 only for diagnostics)"
+    fi
+    ;;
+esac
+
 mkdir -p "$FEED" "$ASSETS" "$WORK"
 : > "$LOG"
 
