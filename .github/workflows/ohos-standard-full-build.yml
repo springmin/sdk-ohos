@@ -91,6 +91,16 @@ jobs:
               assert b'OpenSSL 3.5.10' in data, 'shared crypto shim is not OpenSSL 3.5.10 LTS'
               found = True
           assert found
+          naot_pkgs = [f for f in glob.glob(os.path.join(feed, 'Microsoft.NETCore.App.Runtime.NativeAOT.openharmony-arm64.*.nupkg'))
+                       if not f.endswith('.symbols.nupkg')]
+          assert naot_pkgs, 'runtime feed has no NativeAOT runtime pack'
+          with zipfile.ZipFile(naot_pkgs[0]) as z:
+              names = [n for n in z.namelist() if n.endswith('libSystem.Security.Cryptography.Native.OpenSsl.a')]
+              assert names, 'NativeAOT runtime pack has no static crypto archive'
+              data = z.read(names[0])
+              assert b'opensslshim.c.o' not in data, 'NativeAOT runtime pack crypto archive is not direct'
+              assert b'CryptoNative_' in data, 'NativeAOT runtime pack crypto archive has no CryptoNative symbols'
+          print('NativeAOT direct crypto archive OK (no opensslshim.c.o)')
           tarballs = glob.glob(os.path.join(feed, 'dotnet-runtime-*-openharmony-arm64.tar.gz'))
           assert tarballs, 'runtime feed has no dotnet-runtime tarball'
           print('runtime feed verification OK')
