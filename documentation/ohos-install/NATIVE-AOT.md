@@ -180,6 +180,14 @@ Added PackageDownload for Microsoft.NETCore.App.Runtime.NativeAOT.linux-musl-arm
 > clean-machine 矩阵按 direct archive + static OpenSSL 3.5.10 验证（默认 shim 模式不再作为
 > 12+ 的 AOT 路径）；`FEATURE_DISTRO_AGNOSTIC_SSL_STATIC` 仅保留为 fork-only 显式 legacy
 > 拆分开关。
+>
+> **2026-12-19 CI 全链路验证**：runtime `allpacks` run `50489877861` SUCCESS（feed artifact
+> `17311880564`，direct `.a` 无 `opensslshim.c.o`、569 个未解析 OpenSSL 符号）；SDK 标准全产品构建
+> run `50494228448` SUCCESS（SDK tarball SHA-256 `a3c2506155...`，4858 entries，shared shim
+> OpenSSL 3.5.10）；用新 SDK/feed/workload bundle (`ci-openharmony-workload-12-r5`) 执行本
+> clean-machine 脚本 **PASS**（fresh/clean/no-op `67e802bd...`、changed `4c447b50...`、
+> override `3f1e89c0...`，均 AArch64、6,265,184 B、`NEEDED` 仅 `libc.so`、OpenSSL 3.5.10
+> 静态链接；恢复的 runtime-pack archive 为 direct）。
 
 > rc.1 线镜像 **`aot-packs-11.0.0-rc.1`** 保留（含 `linux-musl` / `win-x64` 官方回落件；
 > 旧 SDK 或需要映射回落路径时用 `AOT_PACKS_TAG=aot-packs-11.0.0-rc.1`）。
