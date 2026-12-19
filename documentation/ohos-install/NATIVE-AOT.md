@@ -264,9 +264,11 @@ hello aot openharmony
   `_RuntimeIdentifierUsesAppHost=false`（`Microsoft.NET.RuntimeIdentifierInference.targets`），
   AOT 产物本身就是可执行体，不需要 apphost。
 - **`src/Cli/dotnet-aot` 无需同步**：它是 SDK 自身 NativeAOT 构建用的 host
-  （`dn`），不参与用户项目的 publish；SDK 仓库构建对 openharmony 保持
-  `NativeAotSupported=false`（`eng/common/native/NativeAotSupported.props` 的
-  OpenHarmony 检查）是有意为之，避免在 SDK 构建期拉取不存在的 openharmony AOT 工具链。
+  （`dn`），不参与用户项目的 publish；fork 已按 Arcade 移除
+  `eng/common/native/NativeAotSupported.props` 的 OpenHarmony 拒绝条件，
+  `dotnet-aot` 的布局发布仍由 `src/Layout/Directory.Build.props` 的
+  `_DotnetAotTargetOSSupported` 白名单显式控制（未把它伪装成
+  `NativeAotSupported` gate）。
 - **stock SDK（官方 SDK + workload）**：SDK 的 RID 列表不含 openharmony，可
   显式指向随仓库发布的 RID 图并加上镜像 feed：
 
