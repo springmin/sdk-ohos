@@ -140,6 +140,15 @@ jobs:
           curl -fL --retry 5 --connect-timeout 20 -o winruntime/SHA256SUMS "$base/SHA256SUMS"
           (cd winruntime && sha256sum -c SHA256SUMS)
 
+      - name: Prepare pinned selfsign tool
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          curl -fL --retry 5 --connect-timeout 20 -o work/selfsign \
+            "https://github.com/springmin/sdk-ohos/releases/download/v11.0.101-openharmony-r8/selfsign-linux-x64"
+          echo "3bd856771485b192f3ed59f0323ad9e78e3685080b0c463fdcbccc62f4b71f19  work/selfsign" | sha256sum -c -
+          chmod +x work/selfsign
+
       - name: Build full product with standard runtime artifacts
         working-directory: sdk
         run: |
