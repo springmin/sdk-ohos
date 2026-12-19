@@ -776,17 +776,13 @@ PYEOF
     # static linking removes that deployment dependency. Requires the CI
     # OpenSSL build to use -fPIC (see ohos-ci-env.sh).
     #
-    # NOTE (structural fix, 2026-10-03): this flag is scoped per target in the
-    # runtime libs build. The shared crypto shim links OpenSSL statically
-    # (/p:LinkStaticOpenSsl=true -> FEATURE_DISTRO_AGNOSTIC_SSL=0), while the
-    # NativeAOT runtime pack's *static* archive
-    # (libSystem.Security.Cryptography.Native.OpenSsl.a, which ilc links into
-    # every AOT app without libcrypto/libssl) is built from the objlib_static
-    # object set with FEATURE_DISTRO_AGNOSTIC_SSL_STATIC=1 and keeps the dlopen
-    # shim. The 2026-09-27 build dropped it and the rc.2 packs needed a manual
-    # `-r2` re-pack; that is fixed. verify_aot_crypto_shim below checks both the
-    # libs layout and the packed NativeAOT nupkg, and fetch-nativeaot-packs.sh
-    # re-checks the released pack. Do not drop those checks.
+    # NOTE: since the 2026-12-19 alignment, OpenHarmony builds both the shared
+    # crypto library and the NativeAOT static archive with
+    # FEATURE_DISTRO_AGNOSTIC_SSL=0 (direct OpenSSL calls, matching CoreCLR).
+    # The native pack archive may be the new direct archive or, on legacy 11.x
+    # lines, the old dlopen shim; verify_aot_crypto_shim below validates either
+    # shape for both the libs layout and the packed NativeAOT nupkg, and
+    # fetch-nativeaot-packs.sh re-checks released packs. Keep these checks.
     if ./build.sh -os openharmony -arch "$ARCH" --cross -c "$CONFIG" -lc "$CONFIG" -rc "$CONFIG" \
         -subset clr+libs+packs \
         /p:LinkStaticOpenSsl=true \
@@ -900,18 +896,16 @@ for tfm, fr in proj.get('frameworks',{}).items():
   done
 }
 
-# L-AOTPACK: the NativeAOT runtime pack's static OpenSSL archive is linked into
-# every AOT app by ilc, which never links libcrypto/libssl. It must therefore
-# carry the FEATURE_DISTRO_AGNOSTIC_SSL dlopen shim (opensslshim.c.o defines
-# the local_* wrappers and *_ptr globals); a static-OpenSSL rebuild without it
-# leaves raw EVP_*/X509_* undefined and the device loader rejects the app
-# (rc.2 shipments needed a manual -r2 re-pack). The runtime build now keeps the
-# shim in the static archive while the shared .so links OpenSSL statically
-# (FEATURE_DISTRO_AGNOSTIC_SSL_STATIC); this guard verifies both the build
-# layout and the packed nupkg so a shim-less pack cannot leave the build.
-# fetch-nativeaot-packs.sh re-checks a released pack (defense in depth).
+# Verify the NativeAOT runtime pack's static crypto archive shape. Since the
+# 2026-12-19 CoreCLR/NativeAOT alignment, OpenHarmony 12+ ships the direct
+# archive built with FEATURE_DISTRO_AGNOSTIC_SSL=0 (zero local_* shim wrappers,
+# undefined OpenSSL symbols resolved by the app's static libssl/libcrypto).
+# Legacy 11.x packs carry the dlopen shim (>=5 local_* wrappers). Reject
+# malformed archives where neither valid shape is present; check both the build
+# layout and the packed nupkg so a bad pack cannot leave the build.
+# fetch-nativeaot-packs.sh re-checks released packs (defense in depth).
 verify_aot_crypto_shim() { # <archive> <label>
-  local lib="$1" label="$2" nm_tool="" count=""
+  local lib="$1" label="$2" nm_tool="" shim_count="" undef_count=""
   [ -f "$lib" ] || die "$label: AOT crypto archive missing: $lib"
   for candidate in llvm-nm nm; do
     if command -v "$candidate" >/dev/null 2>&1; then nm_tool="$candidate"; break; fi
@@ -920,14 +914,20 @@ verify_aot_crypto_shim() { # <archive> <label>
     nm_tool="$OHOS_NDK_HOME/native/llvm/bin/llvm-nm"
   fi
   [ -n "$nm_tool" ] || {
-    info "WARN: $label: no nm/llvm-nm available; skipped the OpenSSL shim check"
+    info "WARN: $label: no nm/llvm-nm available; skipped the OpenSSL crypto archive check"
     return 0
   }
-  count="$("$nm_tool" --defined-only "$lib" 2>/dev/null | grep -cE 'local_(EVP|SSL|X509)' || true)"
-  if [ "${count:-0}" -lt 5 ]; then
-    die "$label: OpenSSL dlopen shim missing in $(basename "$lib") ($count/5 local_*(EVP|SSL|X509)); NativeAOT apps using crypto then fail to link/dlopen. The runtime libs subset must build the static archive with FEATURE_DISTRO_AGNOSTIC_SSL_STATIC=1 (see runtime docs/plans/2026-10-03-ohos-aotpack-structural.md)"
+  shim_count="$("$nm_tool" --defined-only "$lib" 2>/dev/null | grep -cE 'local_(EVP|SSL|X509)' || true)"
+  undef_count="$("$nm_tool" -u "$lib" 2>/dev/null | grep -cE ' (SSL|X509|EVP|OPENSSL|ERR|BIO|CRYPTO|OSSL)_' || true)"
+  if [ "${shim_count:-0}" -ge 5 ]; then
+    info "legacy AOT crypto shim OK ($label, $shim_count/5 local_*(EVP|SSL|X509))"
+    return 0
   fi
-  info "AOT crypto shim OK ($label, $count/5 local_*(EVP|SSL|X509))"
+  if [ "${shim_count:-0}" -eq 0 ] && [ "${undef_count:-0}" -ge 1 ]; then
+    info "direct AOT crypto archive OK ($label, $undef_count undefined OpenSSL symbols)"
+    return 0
+  fi
+  die "$label: NativeAOT crypto archive $(basename "$lib") has neither a valid direct OpenSSL archive nor the legacy dlopen shim (local_*=$shim_count, undefined OpenSSL=$undef_count). OpenHarmony 12+ builds must use FEATURE_DISTRO_AGNOSTIC_SSL=0 for both shared and static crypto artifacts."
 }
 
 # install_static_crypto_shim_into_runtime <runtime-pack-nupkg> <runtime-layout>
@@ -1515,7 +1515,7 @@ for x in glob.glob(dirp+'/*.nuspec'): shutil.copy(x, dirp+'/$HOSTPACK_ID.nuspec'
 
   # L-AOTPACK: verify the packed NativeAOT runtime pack (what fetch consumers
   # receive) carries the shim; a static-OpenSSL archive without it must not
-  # leave the build. Mirrors fetch-nativeaot-packs.sh verify_nativeaot_shim.
+  # leave the build. Mirrors fetch-nativeaot-packs.sh verify_nativeaot_crypto_archive.
   local naotpk=""
   naotpk=$(ls "$RUNTIME_REPO"/artifacts/packages/"$CONFIG"/*Shipping/Microsoft.NETCore.App.Runtime.NativeAOT."$RID".*.nupkg 2>/dev/null | grep -v symbols | head -1 || true)
   if [ -n "$naotpk" ]; then

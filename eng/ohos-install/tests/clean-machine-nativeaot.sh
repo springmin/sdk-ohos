@@ -4,9 +4,11 @@
 # Runs on an OpenHarmony arm64 host with no pre-existing SDK/NuGet cache:
 #   * verifies fixed digests (SDK tarball, workload bundle, runtime feed);
 #   * installs the SDK + workload into an isolated root/HOME/NuGet cache;
-#   * restores and publishes a standard PublishAot=true project offline;
-#   * exercises dotnet clean, incremental no-op and changed-source publish;
-#   * switches static OpenSSL -> default shim and verifies the relink.
+#   * verifies the installed shared crypto shim and restored NativeAOT direct archive;
+#   * restores and publishes a standard PublishAot=true project offline with static
+#     OpenSSL 3.5.10 from the runtime-pack direct archive;
+#   * exercises dotnet clean, incremental no-op, changed-source publish and the
+#     optional matched-archive override.
 #
 # Usage:
 #   sh eng/ohos-install/tests/clean-machine-nativeaot.sh \
@@ -57,14 +59,18 @@ done
 [ -n "$RUNTIME_FEED" ] && [ -d "$RUNTIME_FEED" ] || die "--runtime-feed directory required"
 [ -n "$FEED_SUMS" ] && [ -f "$FEED_SUMS" ] || die "--runtime-feed-sums file required"
 [ -n "$STATIC_SSL_DIR" ] && [ -d "$STATIC_SSL_DIR" ] || die "--static-openssl-dir directory required"
-[ -f "$STATIC_SSL_DIR/libssl.a" ] && [ -f "$STATIC_SSL_DIR/libcrypto.a" ] && [ -f "$STATIC_SSL_DIR/libSystem.Security.Cryptography.Native.OpenSsl.a" ] \
-  || die "static OpenSSL directory must contain libssl.a, libcrypto.a and libSystem.Security.Cryptography.Native.OpenSsl.a"
+[ -f "$STATIC_SSL_DIR/libssl.a" ] && [ -f "$STATIC_SSL_DIR/libcrypto.a" ] \
+  || die "static OpenSSL directory must contain libssl.a and libcrypto.a (the runtime pack provides the direct crypto archive)"
 
 SDK_TARBALL="$(cd "$(dirname "$SDK_TARBALL")" && pwd)/$(basename "$SDK_TARBALL")"
 WORKLOAD_BUNDLE="$(cd "$(dirname "$WORKLOAD_BUNDLE")" && pwd)/$(basename "$WORKLOAD_BUNDLE")"
 RUNTIME_FEED="$(cd "$RUNTIME_FEED" && pwd)"
 FEED_SUMS="$(cd "$(dirname "$FEED_SUMS")" && pwd)/$(basename "$FEED_SUMS")"
 STATIC_SSL_DIR="$(cd "$STATIC_SSL_DIR" && pwd)"
+STATIC_OPENSSL_ARGS=(
+  -p:OpenHarmonyStaticOpenSsl=true
+  -p:OpenHarmonyStaticOpenSslDir="$STATIC_SSL_DIR"
+)
 mkdir -p "$WORK_DIR"
 WORK_DIR="$(cd "$WORK_DIR" && pwd)"
 ROOT="$WORK_DIR/run"
@@ -237,16 +243,19 @@ check_output() { # <label>
   python3 - "$app" <<'PY'
 import struct, sys, subprocess
 p = sys.argv[1]
-data = open(p, 'rb').read(20)
+raw = open(p, 'rb').read()
+data = raw[:20]
 assert data.startswith(b'\x7fELF'), data[:4]
 machine = struct.unpack_from('<H', data, 18)[0]
 assert machine == 183, f'expected aarch64 (183), got {machine}'
+assert b'OpenSSL 3.5.10' in raw, 'static OpenSSL 3.5.10 strings missing from binary'
 out = subprocess.run(['readelf', '-d', p], capture_output=True, text=True).stdout
 needed = [l.strip() for l in out.splitlines() if 'NEEDED' in l]
 bad = [l for l in needed if any(x in l for x in ('libssl', 'libcrypto', 'libc++'))]
 assert not bad, bad
 print('ELF machine', machine, 'size', __import__('os').path.getsize(p))
 print('NEEDED', '; '.join(needed))
+print('OpenSSL 3.5.10 statically linked')
 PY
   echo "$app" > "$ROOT/logs/$label-app-path.txt"
   cp -f "$app" "$ROOT/logs/$label-app.so"
@@ -254,7 +263,7 @@ PY
   log "$label: $(cat "$ROOT/logs/$label-app.sha256")"
 }
 
-log "== fresh offline restore + publish (default shim mode) =="
+log "== fresh offline restore + publish (runtime-pack direct archive + static OpenSSL) =="
 [ ! -e "$ROOT/nuget/microsoft.dotnet.ilcompiler" ] || die "NuGet cache is not empty before restore"
 restore_rc=0
 "$DOTNET" restore cleanprobe.csproj --configfile "$ROOT/project/NuGet.config" \
@@ -264,9 +273,22 @@ restore_rc=0
 find "$ROOT/nuget" -maxdepth 2 -mindepth 2 -type d -printf '%P\n' | sort > "$ROOT/logs/nuget-fresh-packages.txt"
 grep -q 'runtime.openharmony-arm64.microsoft.dotnet.ilcompiler' "$ROOT/logs/nuget-fresh-packages.txt" \
   || die "fresh restore did not resolve the OpenHarmony ILCompiler pack from the local feed"
+NUGET_NAOT_ARCHIVE="$(find "$ROOT/nuget" -path '*microsoft.netcore.app.runtime.nativeaot.openharmony-arm64*' \
+  -name 'libSystem.Security.Cryptography.Native.OpenSsl.a' | head -1)"
+[ -n "$NUGET_NAOT_ARCHIVE" ] || die "fresh restore did not resolve the NativeAOT runtime-pack crypto archive"
+python3 - "$NUGET_NAOT_ARCHIVE" <<'PY' || die "restored NativeAOT runtime-pack crypto archive is not the direct archive"
+import sys
+data = open(sys.argv[1], 'rb').read()
+assert b'opensslshim.c.o' not in data, 'restored NativeAOT crypto archive still contains opensslshim.c.o'
+assert b'CryptoNative_' in data, 'restored NativeAOT crypto archive has no CryptoNative symbols'
+print('restored NativeAOT runtime-pack crypto archive: direct (no opensslshim.c.o)')
+PY
+log "restored NativeAOT runtime-pack direct crypto archive verified: $NUGET_NAOT_ARCHIVE"
 publish_rc=0
-run_publish "$ROOT/logs/publish-fresh.log" --no-restore || publish_rc=$?
+run_publish "$ROOT/logs/publish-fresh.log" --no-restore "${STATIC_OPENSSL_ARGS[@]}" || publish_rc=$?
 [ "$publish_rc" -eq 0 ] || { tail -160 "$ROOT/logs/publish-fresh.log"; die "fresh publish failed"; }
+grep -q 'NativeAOT static OpenSSL: using runtime-pack direct crypto archive' "$ROOT/logs/publish-fresh.log" \
+  || die "fresh publish did not use the runtime-pack direct crypto archive"
 check_output fresh
 fresh_sha="$(cut -d' ' -f1 "$ROOT/logs/fresh-app.sha256")"
 
@@ -286,7 +308,7 @@ if ! "$DOTNET" restore cleanprobe.csproj --configfile "$ROOT/project/NuGet.confi
   die "restore after clean failed"
 fi
 rebuild_rc=0
-run_publish "$ROOT/logs/publish-after-clean.log" --no-restore || rebuild_rc=$?
+run_publish "$ROOT/logs/publish-after-clean.log" --no-restore "${STATIC_OPENSSL_ARGS[@]}" || rebuild_rc=$?
 [ "$rebuild_rc" -eq 0 ] || { tail -160 "$ROOT/logs/publish-after-clean.log"; die "publish after clean failed"; }
 check_output clean
 clean_sha="$(cut -d' ' -f1 "$ROOT/logs/clean-app.sha256")"
@@ -294,7 +316,7 @@ log "clean rebuild sha matches fresh: $([ "$clean_sha" = "$fresh_sha" ] && echo 
 
 log "== incremental no-op publish =="
 noop_rc=0
-run_publish "$ROOT/logs/publish-incremental-noop.log" --no-restore || noop_rc=$?
+run_publish "$ROOT/logs/publish-incremental-noop.log" --no-restore "${STATIC_OPENSSL_ARGS[@]}" || noop_rc=$?
 [ "$noop_rc" -eq 0 ] || { tail -120 "$ROOT/logs/publish-incremental-noop.log"; die "incremental no-op publish failed"; }
 check_output incremental-noop
 noop_sha="$(cut -d' ' -f1 "$ROOT/logs/incremental-noop-app.sha256")"
@@ -308,44 +330,30 @@ s = open(p).read().replace('cleanprobe:', 'cleanprobe-changed:')
 open(p, 'w').write(s)
 PY
 changed_rc=0
-run_publish "$ROOT/logs/publish-incremental-changed.log" --no-restore || changed_rc=$?
+run_publish "$ROOT/logs/publish-incremental-changed.log" --no-restore "${STATIC_OPENSSL_ARGS[@]}" || changed_rc=$?
 [ "$changed_rc" -eq 0 ] || { tail -160 "$ROOT/logs/publish-incremental-changed.log"; die "changed-source incremental publish failed"; }
 check_output incremental-changed
 grep -q 'Generating native code' "$ROOT/logs/publish-incremental-changed.log" \
   || die "changed-source publish did not rerun native compilation"
 changed_sha="$(cut -d' ' -f1 "$ROOT/logs/incremental-changed-app.sha256")"
 [ "$changed_sha" != "$noop_sha" ] || die "changed-source publish did not update the binary"
-
-log "== static OpenSSL 3.5.10 mode =="
-static_rc=0
-run_publish "$ROOT/logs/publish-static.log" --no-restore \
-  -p:StaticOpenSslLinking=true \
-  -p:OpenHarmonyStaticOpenSslDir="$STATIC_SSL_DIR" \
-  -p:StaticOpenSslCryptoArchive="$STATIC_SSL_DIR/libSystem.Security.Cryptography.Native.OpenSsl.a" \
-  || static_rc=$?
-[ "$static_rc" -eq 0 ] || { tail -180 "$ROOT/logs/publish-static.log"; die "static OpenSSL publish failed"; }
-grep -q 'NativeAOT static OpenSSL: using direct crypto archive' "$ROOT/logs/publish-static.log" \
-  || die "static build did not use the direct crypto archive"
-check_output static
-python3 - "$ROOT/logs/static-app.so" <<'PY'
-import sys
-data = open(sys.argv[1], 'rb').read()
-assert b'OpenSSL 3.5.10' in data, 'static OpenSSL 3.5.10 strings missing from binary'
-print('OpenSSL 3.5.10 statically linked')
-PY
-static_sha="$(cut -d' ' -f1 "$ROOT/logs/static-app.sha256")"
-[ "$static_sha" != "$changed_sha" ] || die "static publish did not change the binary"
 find "$ROOT/project/obj" -name 'static-openssl.marker' | tee "$ROOT/logs/static-marker.txt"
 
-log "== switch static -> shim mode (forced relink) =="
-shim_rc=0
-run_publish "$ROOT/logs/publish-switch-shim.log" --no-restore || shim_rc=$?
-[ "$shim_rc" -eq 0 ] || { tail -180 "$ROOT/logs/publish-switch-shim.log"; die "switch to shim mode failed"; }
-grep -q 'NativeAOT static OpenSSL disabled: removed the previous static app binary' "$ROOT/logs/publish-switch-shim.log" \
-  || die "switch back to shim did not force a relink"
-check_output switch-shim
-shim_sha="$(cut -d' ' -f1 "$ROOT/logs/switch-shim-app.sha256")"
-[ "$shim_sha" != "$static_sha" ] || die "switch back to shim did not update the binary"
+override_sha="not-run"
+if [ -f "$STATIC_SSL_DIR/libSystem.Security.Cryptography.Native.OpenSsl.a" ]; then
+  log "== optional matched-archive override (fork compatibility) =="
+  override_rc=0
+  run_publish "$ROOT/logs/publish-archive-override.log" --no-restore "${STATIC_OPENSSL_ARGS[@]}" \
+    -p:OpenHarmonyStaticCryptoArchive="$STATIC_SSL_DIR/libSystem.Security.Cryptography.Native.OpenSsl.a" \
+    || override_rc=$?
+  [ "$override_rc" -eq 0 ] || { tail -180 "$ROOT/logs/publish-archive-override.log"; die "matched-archive override publish failed"; }
+  grep -q 'NativeAOT static OpenSSL: using overridden crypto archive' "$ROOT/logs/publish-archive-override.log" \
+    || die "matched-archive override was not used"
+  check_output archive-override
+  override_sha="$(cut -d' ' -f1 "$ROOT/logs/archive-override-app.sha256")"
+else
+  log "== optional matched-archive override skipped (no staged archive in $STATIC_SSL_DIR) =="
+fi
 
 {
   echo "clean-machine-nativeaot: PASS"
@@ -353,12 +361,12 @@ shim_sha="$(cut -d' ' -f1 "$ROOT/logs/switch-shim-app.sha256")"
   echo "sdk=$SDK_TARBALL sha256=$SDK_SHA"
   echo "workload=$WORKLOAD_BUNDLE sha256=$WORKLOAD_SHA"
   echo "feed_entries=$count"
+  echo "nativeaot_crypto_archive=direct"
   echo "fresh_sha=$fresh_sha"
   echo "clean_sha=$clean_sha"
   echo "incremental_noop_sha=$noop_sha"
   echo "incremental_changed_sha=$changed_sha"
-  echo "static_sha=$static_sha"
-  echo "switch_shim_sha=$shim_sha"
+  echo "archive_override_sha=$override_sha"
   echo "outputs=$ROOT/logs"
 } | tee "$ROOT/logs/summary.txt"
 

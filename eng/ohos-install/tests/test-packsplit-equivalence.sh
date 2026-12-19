@@ -68,7 +68,11 @@ struct.pack_into("<H", elf, 18, 183)
 for release, (version, data_name, data) in releases.items():
     d = os.path.join(root, "icu", release)
     os.makedirs(d, exist_ok=True)
-    files = {"libhmicuuc.z.so": bytes(elf), "libhmicui18n.z.so": bytes(elf), data_name: data}
+    # sdk-icu-layout refresh-signed requires the signed ELF marker after the
+    # stage-4 signing hook; carry it in the synthetic fixture so the real
+    # refresh-signed step succeeds in both pipelines.
+    signed_elf = bytes(elf) + b".codesign\x00"
+    files = {"libhmicuuc.z.so": signed_elf, "libhmicui18n.z.so": signed_elf, data_name: data}
     lines = ["info|%s|%s|%s" % (version, release, data_name)]
     for kind, name, cls, machine in (
         ("lib", "libhmicuuc.z.so", 2, 183),
