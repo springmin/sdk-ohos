@@ -1,0 +1,82 @@
+name: ohos-clean-machine-nativeaot
+
+# Clean-machine NativeAOT matrix for future OpenHarmony version lines.
+# Runs on an OpenHarmony arm64 host (no hosted Ubuntu possible: the SDK and
+# NativeAOT toolchain execute on OpenHarmony). The reusable implementation is
+# eng/ohos-install/tests/clean-machine-nativeaot.sh; see the standard full build
+# workflow for producing the SDK tarball and runtime feed inputs.
+
+on:
+  schedule:
+    - cron: '30 18 * * *'
+  workflow_dispatch:
+    inputs:
+      sdk_tarball:
+        description: "SDK tarball path on the runner"
+        required: true
+        default: ""
+      sdk_sha256:
+        description: "SDK tarball SHA-256"
+        required: true
+        default: ""
+      workload_bundle:
+        description: "Workload bundle path on the runner"
+        required: true
+        default: ""
+      workload_sha256:
+        description: "Workload bundle SHA-256"
+        required: true
+        default: ""
+      runtime_feed:
+        description: "Standard runtime feed directory path on the runner"
+        required: true
+        default: ""
+      runtime_feed_sums:
+        description: "Runtime feed SHA256SUMS path on the runner"
+        required: true
+        default: ""
+      static_openssl_dir:
+        description: "Static OpenSSL 3.5.10 layout directory (libssl.a/libcrypto.a/direct crypto archive)"
+        required: true
+        default: "/storage/Users/currentUser/ohos-aot-static-openssl-12.0.0-3.5.10-pic"
+
+permissions:
+  contents: read
+
+jobs:
+  clean-machine-nativeaot:
+    runs-on: [self-hosted, openharmony, ohos-arm64]
+    timeout-minutes: 180
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      ALLOW_BUSY: "1"
+    steps:
+      - name: Copy sdk-ohos checkout
+        run: |
+          set -euxo pipefail
+          src=/storage/Users/currentUser/Sources/sdk-ohos
+          [ -f "$src/eng/ohos-install/tests/clean-machine-nativeaot.sh" ]
+          rm -rf "$GITHUB_WORKSPACE"/* "$GITHUB_WORKSPACE"/.[!.]* 2>/dev/null || true
+          (cd "$src" && tar -cf - --exclude=.git .) | (cd "$GITHUB_WORKSPACE" && tar -xf -)
+
+      - name: Run clean-machine NativeAOT matrix
+        env:
+          SDK_TARBALL: ${{ github.event.inputs.sdk_tarball }}
+          SDK_SHA: ${{ github.event.inputs.sdk_sha256 }}
+          WORKLOAD_BUNDLE: ${{ github.event.inputs.workload_bundle }}
+          WORKLOAD_SHA: ${{ github.event.inputs.workload_sha256 }}
+          RUNTIME_FEED: ${{ github.event.inputs.runtime_feed }}
+          RUNTIME_FEED_SUMS: ${{ github.event.inputs.runtime_feed_sums }}
+          STATIC_OPENSSL_DIR: ${{ github.event.inputs.static_openssl_dir }}
+        run: |
+          set -eu
+          [ -n "$SDK_TARBALL" ] || { echo "::error::sdk_tarball input is required (schedule runs need manual dispatch)"; exit 1; }
+          rm -rf "$GITHUB_WORKSPACE/clean-run"
+          bash eng/ohos-install/tests/clean-machine-nativeaot.sh \
+            --sdk-tarball "$SDK_TARBALL" --sdk-sha256 "$SDK_SHA" \
+            --workload-bundle "$WORKLOAD_BUNDLE" --workload-sha256 "$WORKLOAD_SHA" \
+            --runtime-feed "$RUNTIME_FEED" --runtime-feed-sums "$RUNTIME_FEED_SUMS" \
+            --static-openssl-dir "$STATIC_OPENSSL_DIR" \
+            --work-dir "$GITHUB_WORKSPACE/clean-run"
+          cat "$GITHUB_WORKSPACE/clean-run/run/logs/summary.txt"

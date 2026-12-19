@@ -50,7 +50,10 @@ BUILDID="${BUILDID:-$DEFAULT_BUILDID}"
 SDK_REPO="${SDK_REPO:-$(cd "$SCRIPT_DIR/../../.." && pwd)}"
 SIBLING="$(dirname "$SDK_REPO")"
 ASCORE_REPO="${ASCORE_REPO:-$SIBLING/aspnetcore-ohos}"
-RUNTIME_REPO="${RUNTIME_REPO:-$SIBLING/runtime-ohos}"
+# Pack-sdk only needs RUNTIME_REPO for its .dotnet fallback; this standard
+# pipeline does not consume a runtime source checkout, so default it to the SDK
+# checkout and rely on the explicit DOTNET below.
+RUNTIME_REPO="${RUNTIME_REPO:-$SDK_REPO}"
 WORK="${WORK:-$SCRIPT_DIR/../.work-standard}"
 LOG="${LOG:-$WORK/build.log}"
 RUNTIME_FEED="${RUNTIME_FEED:-}"

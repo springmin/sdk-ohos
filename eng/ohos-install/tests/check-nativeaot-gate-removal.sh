@@ -25,7 +25,8 @@ fi
 
 patterns='NativeAotSupported[[:space:]]*=[[:space:]]*false|-p:NativeAotSupported=false|<NativeAotSupported>[[:space:]]*false[[:space:]]*</NativeAotSupported>|NativeAotSupported[[:space:]]*==[[:space:]]*"false"'
 if git grep -nE "$patterns" -- \
-    ':!docs/**' ':!documentation/**' ':!**/*.md' ':!AGENTS.md' ':!**/*.txt' 2>/dev/null; then
+    ':!docs/**' ':!documentation/**' ':!**/*.md' ':!AGENTS.md' ':!**/*.txt' 2>/dev/null \
+    | grep -vE '(^|/)(check-nativeaot-gate-removal\.sh|ohos-nativeaot-gate-guard\.yml):'; then
   echo "ERROR: OpenHarmony-specific NativeAotSupported=false remains in source/build files" >&2
   fail=1
 fi
