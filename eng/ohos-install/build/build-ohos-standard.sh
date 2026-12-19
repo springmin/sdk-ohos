@@ -183,6 +183,16 @@ else
   [ -d "$ASCORE_REPO/eng" ] || die "not an aspnetcore checkout: $ASCORE_REPO"
   dotnet_asp="${DOTNET:-$ASCORE_REPO/.dotnet/dotnet}"
   [ -x "$dotnet_asp" ] || die "aspnetcore pinned SDK not installed: $dotnet_asp (run eng/common/dotnet.sh first)"
+  # Use the fork's canonical OpenHarmony portable RID graph in the pinned SDK
+  # (the stock preview SDK graph does not resolve the fork runtime packs).
+  eng_pgraph="$SDK_REPO/eng/PortableRuntimeIdentifierGraph.openharmony.json"
+  [ -f "$eng_pgraph" ] || die "missing canonical OpenHarmony RID graph: $eng_pgraph"
+  for sd in "$ASCORE_REPO"/.dotnet/sdk/*/; do
+    cp -f "$eng_pgraph" "$sd/PortableRuntimeIdentifierGraph.json"
+    if [ -f "$sd/RuntimeIdentifierGraph.json" ]; then
+      cp -f "$eng_pgraph" "$sd/RuntimeIdentifierGraph.json"
+    fi
+  done
   info "Stage 2: aspnetcore shared framework build (standard runtime feed)"
   "$ASCORE_REPO/eng/ohos/build-openharmony.sh" \
     --arch "$ARCH" \
