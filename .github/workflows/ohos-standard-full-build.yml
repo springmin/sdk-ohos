@@ -1,0 +1,192 @@
+name: ohos-standard-full-build
+
+# Standard full product build for the .NET 12+ line. Consumes the runtime
+# repository's standard bootstrap artifacts (no fork ILCompiler/crossgen2/
+# runtime pack reassembly), builds the ASP.NET Core shared framework from
+# source, and packages the SDK redist in one clean run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      runtime_feed_run_id:
+        description: "runtime-ohos run id carrying ohos-nativeaot-runtime-feed-allpacks"
+        required: true
+      aspnetcore_ref:
+        description: "aspnetcore-ohos ref"
+        required: true
+        default: "feature/openharmony"
+      sdk_ref:
+        description: "sdk-ohos ref"
+        required: true
+        default: "feature/openharmony"
+      buildid:
+        description: "OfficialBuildId"
+        required: true
+        default: "20261219.2"
+      workload_version:
+        description: "Pinned OpenHarmony workload bundle version"
+        required: true
+        default: "1.0.18"
+      workload_sha256:
+        description: "Pinned OpenHarmony workload bundle SHA-256"
+        required: true
+        default: "178495df7f208113a110441e98d943ff86364919a3c47ba5dc509f59039b07f6"
+      workload_tag:
+        description: "Fork release tag hosting the workload bundle"
+        required: true
+        default: "ci-openharmony-workload-12-r3"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  full-build:
+    name: runtime feed -> aspnetcore -> SDK standard product build
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    container:
+      image: ghcr.io/springmin/dotnet-buildtools-prereqs:openharmony-6.0-openssl3.6.5@sha256:59ce05e400250f6072efb6cdff06b1cea39395a1ed10052ef0253a28484e43cb
+      options: --platform linux/amd64
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+      OPENSSL_VERSION: "3.5.10"
+    steps:
+      - name: Download standard runtime feed artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ohos-nativeaot-runtime-feed-allpacks
+          run-id: ${{ inputs.runtime_feed_run_id }}
+          repository: springmin/runtime-ohos
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: runtime-feed
+
+      - name: Verify standard runtime feed (OpenSSL 3.5.10 LTS static shim)
+        run: |
+          set -euo pipefail
+          ls -lh runtime-feed | tee runtime-feed.ls
+          python3 - <<'PY'
+          import glob, os, zipfile
+          feed = 'runtime-feed'
+          for pat in ('Microsoft.NETCore.App.Runtime.openharmony-arm64.*.nupkg',
+                      'Microsoft.DotNet.ILCompiler.*.nupkg',
+                      'runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler.*.nupkg',
+                      'runtime.linux-x64.Microsoft.DotNet.ILCompiler.*.nupkg',
+                      'Microsoft.NETCore.App.Runtime.NativeAOT.openharmony-arm64.*.nupkg',
+                      'Microsoft.NETCore.App.Ref.*.nupkg',
+                      'Microsoft.NETCore.App.Host.openharmony-arm64.*.nupkg'):
+              matches = [f for f in glob.glob(os.path.join(feed, pat)) if not f.endswith('.symbols.nupkg')]
+              assert matches, f'missing runtime feed artifact: {pat}'
+              print('OK', pat, os.path.basename(matches[0]))
+          shim_pkgs = [f for f in glob.glob(os.path.join(feed, 'Microsoft.NETCore.App.Runtime.openharmony-arm64.*.nupkg'))
+                       if not f.endswith('.symbols.nupkg')]
+          assert shim_pkgs
+          found = False
+          with zipfile.ZipFile(shim_pkgs[0]) as z:
+              names = [n for n in z.namelist() if n.endswith('libSystem.Security.Cryptography.Native.OpenSsl.so')]
+              assert names, 'runtime pack has no crypto shim'
+              data = z.read(names[0])
+              assert b'OpenSSL 3.5.10' in data, 'shared crypto shim is not OpenSSL 3.5.10 LTS'
+              found = True
+          assert found
+          tarballs = glob.glob(os.path.join(feed, 'dotnet-runtime-*-openharmony-arm64.tar.gz'))
+          assert tarballs, 'runtime feed has no dotnet-runtime tarball'
+          print('runtime feed verification OK')
+          PY
+
+      - name: Checkout sdk-ohos
+        uses: actions/checkout@v4
+        with:
+          repository: springmin/sdk-ohos
+          ref: ${{ inputs.sdk_ref }}
+          path: sdk
+
+      - name: Checkout aspnetcore-ohos
+        uses: actions/checkout@v4
+        with:
+          repository: springmin/aspnetcore-ohos
+          ref: ${{ inputs.aspnetcore_ref }}
+          path: aspnetcore
+          submodules: recursive
+
+      - name: Install pinned SDKs (sdk + aspnetcore)
+        run: |
+          set -euo pipefail
+          (cd sdk && bash ./eng/common/dotnet.sh --version && bash ./eng/common/dotnet.sh --info | head -20)
+          (cd aspnetcore && bash ./eng/common/dotnet.sh --version && bash ./eng/common/dotnet.sh --info | head -20)
+
+      - name: Download pinned workload bundle (verified)
+        run: |
+          set -euo pipefail
+          mkdir -p work/tmp evidence
+          out="work/openharmony-workload-${{ inputs.workload_version }}.tar.gz"
+          curl -fL --retry 5 --connect-timeout 20 -o "$out" \
+            "https://github.com/springmin/ohos-workload/releases/download/${{ inputs.workload_tag }}/openharmony-workload-${{ inputs.workload_version }}.tar.gz"
+          echo "${{ inputs.workload_sha256 }}  $out" | sha256sum -c -
+          echo "TMPDIR=$GITHUB_WORKSPACE/work/tmp" >> "$GITHUB_ENV"
+
+      - name: Build full product with standard runtime artifacts
+        working-directory: sdk
+        run: |
+          set -euo pipefail
+          export SDK_REPO="$PWD"
+          bash eng/ohos-install/build/build-ohos-standard.sh \
+            --runtime-feed="$GITHUB_WORKSPACE/runtime-feed" \
+            --aspnetcore-repo="$GITHUB_WORKSPACE/aspnetcore" \
+            --sdk-repo="$PWD" \
+            --runtime-version=12.0.0-dev \
+            --work="$GITHUB_WORKSPACE/work" \
+            --log="$GITHUB_WORKSPACE/work/build.log" \
+            --arch=arm64 \
+            --config=Release \
+            --buildid="${{ inputs.buildid }}" \
+            --workload-bundle="$GITHUB_WORKSPACE/work/openharmony-workload-${{ inputs.workload_version }}.tar.gz" \
+            --asset-port=8000 \
+            2>&1 | tee "$GITHUB_WORKSPACE/evidence/full-build-console.log"
+          rc=${PIPESTATUS[0]}
+          echo "full_build_rc=$rc" > "$GITHUB_WORKSPACE/evidence/full-build-result.txt"
+          exit "$rc"
+
+      - name: Inspect standard product outputs
+        if: success()
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/work/output"
+          ls -lh "$out" | tee evidence/outputs.txt
+          tb="$(find "$out" -maxdepth 1 -name 'dotnet-sdk-*-openharmony-arm64.tar.gz' | head -1)"
+          test -n "$tb"
+          cp -f "$tb" evidence/
+          cp -f "$out"/*.sha256 evidence/ 2>/dev/null || true
+          (cd evidence && sha256sum "$(basename "$tb")") | tee evidence/sdk-sha256.txt
+          tar -tzf "$tb" > evidence/sdk-tar-list.txt
+          grep -E '(^|/)icu/' evidence/sdk-tar-list.txt | head -20 | tee evidence/icu-entries.txt
+          python3 - "$tb" <<'PY' | tee evidence/sdk-inspect.txt
+          import sys, tarfile
+          tb = sys.argv[1]
+          count = 0
+          shim = None
+          with tarfile.open(tb, 'r:gz') as t:
+              for m in t.getmembers():
+                  count += 1
+                  if m.isfile() and m.name.endswith('libSystem.Security.Cryptography.Native.OpenSsl.so'):
+                      shim = t.extractfile(m).read()
+          assert shim is not None, 'SDK tarball has no crypto shim'
+          assert b'OpenSSL 3.5.10' in shim, 'SDK crypto shim is not OpenSSL 3.5.10 LTS'
+          print('entries', count)
+          print('crypto shim OpenSSL 3.5.10 OK', len(shim))
+          PY
+          cp -f work/standard-input-files.txt work/runtime-feed.SHA256SUMS evidence/
+
+      - name: Upload standard full-build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ohos-standard-full-build
+          path: |
+            evidence/**
+            work/build.log
+            work/standard-input-files.txt
+            work/runtime-feed.SHA256SUMS
+          if-no-files-found: warn
