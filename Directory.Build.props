@@ -34,15 +34,6 @@
     <PortableTargetRid Condition="'$(PortableTargetRid)' == ''">$(OSName)-$(TargetArchitecture)</PortableTargetRid>
   </PropertyGroup>
 
-  <!--
-    openharmony has no NativeAOT toolchain in this build: the vendored NativeAotSupported.props
-    (eng/common/native) does not reject it. Without this override, dotnet-aot would restore
-    openharmony runtime packs that do not exist (NETSDK1203). linux-musl stays enabled.
-  -->
-  <PropertyGroup>
-    <NativeAotSupported Condition="'$(OSName)' == 'openharmony'">false</NativeAotSupported>
-  </PropertyGroup>
-
   <PropertyGroup>
     <Nullable>enable</Nullable>
   </PropertyGroup>
