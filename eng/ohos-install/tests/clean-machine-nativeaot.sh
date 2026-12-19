@@ -156,6 +156,17 @@ grep -q "OS Platform: Linux" "$ROOT/logs/dotnet-info.log" || log "WARN: unexpect
 "$DOTNET" exec "$SDK_ROOT/sdk/$SDK_VERSION/dotnet.dll" workload list > "$ROOT/logs/workload-list.log" 2>&1 \
   || die "workload list failed"
 grep -q 'openharmony' "$ROOT/logs/workload-list.log" || die "workload not listed after install"
+RUNTIME_SHIM="$(find "$SDK_ROOT/packs/Microsoft.NETCore.App.Runtime.openharmony-arm64" \
+  -path '*/runtimes/openharmony-arm64/native/libSystem.Security.Cryptography.Native.OpenSsl.so' | head -1)"
+[ -n "$RUNTIME_SHIM" ] || die "installed workload runtime pack is missing the shared crypto shim"
+python3 - "$RUNTIME_SHIM" <<'PY' || die "installed runtime pack crypto shim is not OpenSSL 3.5.10 LTS"
+import sys
+from pathlib import Path
+data = Path(sys.argv[1]).read_bytes()
+assert b'OpenSSL 3.5.10' in data, 'installed runtime pack crypto shim is not OpenSSL 3.5.10 LTS'
+print('installed runtime pack crypto shim: OpenSSL 3.5.10 LTS')
+PY
+log "installed runtime pack crypto shim OpenSSL 3.5.10 LTS verified"
 log "SDK + workload installed into isolated root"
 
 # Empty the NuGet cache after workload installation, then verify offline restore
