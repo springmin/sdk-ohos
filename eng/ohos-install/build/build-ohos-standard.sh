@@ -30,6 +30,7 @@
 #   --buildid=<YYYYMMDD.N>     OfficialBuildId (default: versions.env)
 #   --workload-bundle=<file>   pinned workload bundle for ICU/asset staging
 #   --asset-port=<port>        localhost asset server port (default: 8000)
+#   --host-resolver-source-dir=<dir> cached official Windows runtime packs
 #   --skip-sdk                 build runtime+aspnetcore outputs only
 # ============================================================================
 set -euo pipefail
@@ -60,6 +61,7 @@ RUNTIME_FEED="${RUNTIME_FEED:-}"
 RUNTIME_VERSION="${RUNTIME_VERSION:-}"
 ASPNETCORE_FEED="${ASPNETCORE_FEED:-}"
 WORKLOAD_BUNDLE="${WORKLOAD_BUNDLE:-}"
+HOST_RESOLVER_SOURCE_DIR="${HOST_RESOLVER_SOURCE_DIR:-}"
 ASSET_PORT="${ASSET_PORT:-8000}"
 RUN_SDK=1
 
@@ -79,6 +81,7 @@ while [ $# -gt 0 ]; do
     --config=*) CONFIG="${1#*=}"; shift ;;
     --buildid=*) BUILDID="${1#*=}"; shift ;;
     --workload-bundle=*) WORKLOAD_BUNDLE="${1#*=}"; shift ;;
+    --host-resolver-source-dir=*) HOST_RESOLVER_SOURCE_DIR="${1#*=}"; shift ;;
     --asset-port=*) ASSET_PORT="${1#*=}"; shift ;;
     --skip-sdk) RUN_SDK=0; shift ;;
     -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -213,6 +216,19 @@ if [ "$RUN_SDK" = 1 ]; then
   info "Stage 3: SDK redist build/packaging (pack-sdk.sh, standard feed)"
   dotnet_sdk="${DOTNET:-$SDK_REPO/.dotnet/dotnet}"
   [ -x "$dotnet_sdk" ] || die "sdk pinned SDK not installed: $dotnet_sdk"
+  # The SDK resolver projects embed hostfxr.dll from Microsoft.NETCore.App.Runtime.win-*.
+  # A single-OS fork runtime build does not produce Windows packs, so materialize
+  # the pinned official Windows runtime packs with this build's package version.
+  resolver_args=(--out-dir "$FEED" --target-version "$RUNTIME_VERSION" --cache-dir "$WORK/winruntime-source")
+  if [ -n "$HOST_RESOLVER_SOURCE_DIR" ]; then
+    resolver_args+=(--source-dir "$HOST_RESOLVER_SOURCE_DIR")
+  fi
+  python3 "$SCRIPT_DIR/materialize-host-resolver-packs.py" "${resolver_args[@]}" \
+    2>&1 | tee -a "$LOG" || die "materializing Windows host resolver packs failed"
+  for rid in win-x86 win-x64 win-arm64; do
+    [ -f "$FEED/Microsoft.NETCore.App.Runtime.$rid.$RUNTIME_VERSION.nupkg" ] \
+      || die "missing host resolver pack: Microsoft.NETCore.App.Runtime.$rid.$RUNTIME_VERSION.nupkg"
+  done
   export DOTNET="$dotnet_sdk" OPENSSL_VERSION="${OPENSSL_VERSION:-3.5.10}" ASSET_PORT
   pack_args=(
     --sdk-repo="$SDK_REPO"
