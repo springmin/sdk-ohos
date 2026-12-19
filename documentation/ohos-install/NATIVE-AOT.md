@@ -170,6 +170,16 @@ Added PackageDownload for Microsoft.NETCore.App.Runtime.NativeAOT.linux-musl-arm
 > 保留为发布端防线；后续构建不再需要人工 `-r2` 重打（rc.2 线已按此重出为 `-struct1`，
 > 见上）。另见 runtime-ohos `docs/plans/2026-10-03-ohos-aotpack-structural.md` 与
 > `docs/plans/2026-10-03-ohos-aotpack-rebuild.md`。
+>
+> **OpenHarmony 12+ direct archive（2026-12-19 与 CoreCLR 对齐）**：共享 crypto `.so`
+> 与 NativeAOT 静态 `.a` 都使用 `FEATURE_DISTRO_AGNOSTIC_SSL=0`（无 `opensslshim.c.o`）；
+> 12+ 运行时 pack 直接提供该 direct archive，静态 app 通过
+> `StaticOpenSslLinking=true` + 匹配的 `libssl.a`/`libcrypto.a` 链接。`build-ohos-all.sh`
+> 与 `fetch-nativeaot-packs.sh` 的内容校验同时接受 12+ direct archive（0 个 `local_*`
+> 且含未解析 OpenSSL 符号）和旧 11.x dlopen shim（≥5 个 `local_*`），损坏/混杂归档拒绝。
+> clean-machine 矩阵按 direct archive + static OpenSSL 3.5.10 验证（默认 shim 模式不再作为
+> 12+ 的 AOT 路径）；`FEATURE_DISTRO_AGNOSTIC_SSL_STATIC` 仅保留为 fork-only 显式 legacy
+> 拆分开关。
 
 > rc.1 线镜像 **`aot-packs-11.0.0-rc.1`** 保留（含 `linux-musl` / `win-x64` 官方回落件；
 > 旧 SDK 或需要映射回落路径时用 `AOT_PACKS_TAG=aot-packs-11.0.0-rc.1`）。
@@ -190,7 +200,8 @@ sh eng/ohos-install/fetch-nativeaot-packs.sh --crossgen2 [目录]
 > 脚本先直连 github.com，失败自动回退 `https://gh-proxy.com/<url>`
 > （可用 `AOT_PACKS_PROXY=` 关闭或换成其它镜像）；每个资产都用
 > `versions.env` 里的 `aot_pack_sha256` 锚校验，截断/替换的下载会被拒绝，
-> 并额外校验 OpenHarmony runtime pack 的 OpenSSL shim（缺 shim 的包拒绝入 feed）
+> 并额外校验 OpenHarmony runtime pack 的 OpenSSL crypto archive 形态（12+ direct
+> archive 或旧 11.x dlopen shim；损坏/混杂归档拒绝入 feed）
 > （本环境下直连 release-assets CDN 会 TLS 超时/截断，代理回退已验证）。
 > 镜像缺失/未映射时脚本 fail-closed，并给出 `--local <dir>` 或补镜像的明确指引。
 

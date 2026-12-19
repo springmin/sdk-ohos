@@ -13,13 +13,12 @@
 # kit #57 NU1100 incident: the .105 packs were only on runtime-ohos and the
 # script still requested the .112 names.
 #
-# Besides the digest, the OpenHarmony runtime pack is checked for the dlopen
-# OpenSSL shim (see verify_nativeaot_shim): the 2026-09-27 static-OpenSSL build
-# shipped a pack whose static crypto archive has no shim, and every NativeAOT
-# app that uses crypto then fails to link/dlopen (undefined EVP_*/X509_*). The
-# rc.2 .112 line was re-cut from the structurally fixed source (`...-struct1`,
-# see versions.env); the .105 line is a fresh build of that source. The build
-# guards the archive too (build-ohos-all.sh verify_aot_crypto_shim) and this
+# Besides the digest, the OpenHarmony NativeAOT runtime pack's static crypto
+# archive is checked (see verify_nativeaot_crypto_archive): 12+ packs ship the
+# direct OpenSSL archive (FEATURE_DISTRO_AGNOSTIC_SSL=0, no opensslshim.c.o);
+# older 11.x packs carry the legacy dlopen shim. Either valid shape is accepted,
+# but a malformed archive or a future mixed mode fails closed. The build guards
+# the archive too (build-ohos-all.sh verify_aot_crypto_shim) and this
 # release-side check stays as defense in depth.
 #
 # Usage:
@@ -224,28 +223,28 @@ fetch_asset() {
         return 1
     fi
     echo "  sha256 OK"
-    if ! verify_nativeaot_shim "$_asset"; then
+    if ! verify_nativeaot_crypto_archive "$_asset"; then
         rm -f "$DEST/$_asset"
         return 1
     fi
     return 0
 }
 
-# verify_nativeaot_shim <asset>: the OpenHarmony NativeAOT runtime pack must
-# carry the dlopen OpenSSL shim (opensslshim.c.o defines the `*_ptr` globals
-# and the local_* wrappers the rest of the archive calls). The 2026-09-27
-# static-OpenSSL full build (LinkStaticOpenSsl=true) dropped it, and NativeAOT
-# apps that use crypto then fail at link/dlopen time (undefined EVP_*/X509_*).
-# The sha256 pin covers integrity, not content, so check the content too. Skips
-# (with a warning) when unzip/nm are unavailable.
-verify_nativeaot_shim() {
+# verify_nativeaot_crypto_archive <asset>: check the OpenHarmony NativeAOT
+# runtime pack's static crypto archive shape. The 12+ build ships the direct
+# archive (FEATURE_DISTRO_AGNOSTIC_SSL=0: zero local_* shim wrappers and
+# undefined OpenSSL symbols resolved by the app's static libssl/libcrypto).
+# Legacy 11.x packs carry the dlopen shim (>=5 local_* wrappers). Reject
+# malformed archives where neither shape is present. Skips with a warning when
+# unzip/nm are unavailable.
+verify_nativeaot_crypto_archive() {
     case "$1" in
         Microsoft.NETCore.App.Runtime.NativeAOT.openharmony-arm64.*) ;;
         *) return 0 ;;
     esac
 
     if ! command -v unzip >/dev/null 2>&1; then
-        echo "  WARN: unzip not found; skipping the OpenSSL shim content check" >&2
+        echo "  WARN: unzip not found; skipping the OpenSSL crypto archive check" >&2
         return 0
     fi
     nm_tool=""
@@ -256,13 +255,13 @@ verify_nativeaot_shim() {
         fi
     done
     if [ -z "$nm_tool" ]; then
-        echo "  WARN: neither llvm-nm nor nm found; skipping the OpenSSL shim content check" >&2
+        echo "  WARN: neither llvm-nm nor nm found; skipping the OpenSSL crypto archive check" >&2
         return 0
     fi
 
     tmpdir="$(mktemp -d 2>/dev/null || true)"
     if [ -z "$tmpdir" ]; then
-        echo "  WARN: mktemp -d failed; skipping the OpenSSL shim content check" >&2
+        echo "  WARN: mktemp -d failed; skipping the OpenSSL crypto archive check" >&2
         return 0
     fi
     lib="$tmpdir/libSystem.Security.Cryptography.Native.OpenSsl.a"
@@ -273,16 +272,20 @@ verify_nativeaot_shim() {
         echo "ERROR: cannot read libSystem.Security.Cryptography.Native.OpenSsl.a from $1" >&2
         return 1
     fi
-    count="$("$nm_tool" --defined-only "$lib" 2>/dev/null | grep -cE 'local_(EVP|SSL|X509)' || true)"
+    shim_count="$("$nm_tool" --defined-only "$lib" 2>/dev/null | grep -cE 'local_(EVP|SSL|X509)' || true)"
+    undef_count="$("$nm_tool" -u "$lib" 2>/dev/null | grep -cE ' (SSL|X509|EVP|OPENSSL|ERR|BIO|CRYPTO|OSSL)_' || true)"
     rm -rf "$tmpdir"
-    if [ "${count:-0}" -lt 5 ]; then
-        echo "ERROR: $1 has no OpenSSL dlopen shim ($count/5 local_*(EVP|SSL|X509) symbols)" >&2
-        echo "  this pack fails to link/dlopen for crypto-using NativeAOT apps;" >&2
-        echo "  see the rc.2 structural note in versions.env" >&2
-        return 1
+    if [ "${shim_count:-0}" -ge 5 ]; then
+        echo "  legacy OpenSSL dlopen shim OK ($shim_count/5 local_*(EVP|SSL|X509) symbols)"
+        return 0
     fi
-    echo "  OpenSSL shim OK ($count/5 local_*(EVP|SSL|X509) symbols)"
-    return 0
+    if [ "${shim_count:-0}" -eq 0 ] && [ "${undef_count:-0}" -ge 1 ]; then
+        echo "  direct OpenSSL crypto archive OK ($undef_count undefined OpenSSL symbols)"
+        return 0
+    fi
+    echo "ERROR: $1 has neither a valid direct OpenSSL archive nor the legacy dlopen shim (local_*=$shim_count, undefined OpenSSL=$undef_count)" >&2
+    echo "  expected FEATURE_DISTRO_AGNOSTIC_SSL=0 direct archive for OpenHarmony 12+" >&2
+    return 1
 }
 
 if [ "$WANT_LIST" != 1 ]; then
