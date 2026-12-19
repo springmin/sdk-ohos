@@ -150,6 +150,7 @@ jobs:
           chmod +x work/selfsign
 
       - name: Build full product with standard runtime artifacts
+        timeout-minutes: 15
         working-directory: sdk
         run: |
           set -euo pipefail
