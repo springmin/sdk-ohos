@@ -187,7 +187,9 @@ Added PackageDownload for Microsoft.NETCore.App.Runtime.NativeAOT.linux-musl-arm
 > OpenSSL 3.5.10）；用新 SDK/feed/workload bundle (`ci-openharmony-workload-12-r5`) 执行本
 > clean-machine 脚本 **PASS**（fresh/clean/no-op `67e802bd...`、changed `4c447b50...`、
 > override `3f1e89c0...`，均 AArch64、6,265,184 B、`NEEDED` 仅 `libc.so`、OpenSSL 3.5.10
-> 静态链接；恢复的 runtime-pack archive 为 direct）。
+> 静态链接；恢复的 runtime-pack archive 为 direct）。`ohos-standard-full-build.yml` 的默认
+> workload pin 已固化到 `ci-openharmony-workload-12-r5`（SHA-256 `8bc7a23b...`），默认
+> `buildid` 为 `20261219.3`。
 
 > rc.1 线镜像 **`aot-packs-11.0.0-rc.1`** 保留（含 `linux-musl` / `win-x64` 官方回落件；
 > 旧 SDK 或需要映射回落路径时用 `AOT_PACKS_TAG=aot-packs-11.0.0-rc.1`）。

@@ -36,7 +36,7 @@ on:
         required: true
         default: ""
       static_openssl_dir:
-        description: "Static OpenSSL 3.5.10 layout directory (libssl.a/libcrypto.a/direct crypto archive)"
+        description: "Static OpenSSL 3.5.10 layout directory (libssl.a/libcrypto.a; direct crypto archive comes from the runtime pack)"
         required: true
         default: "/storage/Users/currentUser/ohos-aot-static-openssl-12.0.0-3.5.10-pic"
 

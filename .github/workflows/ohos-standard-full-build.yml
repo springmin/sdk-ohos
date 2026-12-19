@@ -4,6 +4,10 @@ name: ohos-standard-full-build
 # repository's standard bootstrap artifacts (no fork ILCompiler/crossgen2/
 # runtime pack reassembly), builds the ASP.NET Core shared framework from
 # source, and packages the SDK redist in one clean run.
+#
+# Validated direct-archive configuration (2026-12-19): runtime feed run
+# 50489877861, workload bundle ci-openharmony-workload-12-r5, buildid 20261219.3;
+# produces SDK tarball SHA-256 a3c25061558d325aaafb9b270a69e32e9c222de4b493ed72969f2503e7a0f0af.
 
 on:
   workflow_dispatch:
@@ -22,7 +26,7 @@ on:
       buildid:
         description: "OfficialBuildId"
         required: true
-        default: "20261219.2"
+        default: "20261219.3"
       workload_version:
         description: "Pinned OpenHarmony workload bundle version"
         required: true
@@ -30,11 +34,11 @@ on:
       workload_sha256:
         description: "Pinned OpenHarmony workload bundle SHA-256"
         required: true
-        default: "82f6dd5e2e34d2189161808065abca1c20892eae1fe18910c1220d3ad79dd300"
+        default: "8bc7a23b63487ae11db649dbbbf0837253f15e111aa00352d31afe2e20ce9a2f"
       workload_tag:
         description: "Fork release tag hosting the workload bundle"
         required: true
-        default: "ci-openharmony-workload-12-r4"
+        default: "ci-openharmony-workload-12-r5"
 
 permissions:
   actions: read
