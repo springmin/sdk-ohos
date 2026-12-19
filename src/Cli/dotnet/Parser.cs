@@ -45,7 +45,6 @@ using Microsoft.DotNet.Cli.Extensions;
 using Microsoft.DotNet.Cli.Help;
 using Microsoft.DotNet.Cli.Utils;
 using Microsoft.DotNet.Cli.Utils.Extensions;
-using Microsoft.TemplateEngine.Cli;
 using Command = System.CommandLine.Command;
 
 #if !CLI_AOT
@@ -547,7 +546,7 @@ public static class Parser
             return dotnetHelpBuilder;
         });
 
-        public static void additionalOption(HelpContext context)
+        public static void AdditionalOption(HelpContext context)
         {
             List<TwoColumnHelpRow> options = [];
             HashSet<Option> uniqueOptions = [];
@@ -580,12 +579,6 @@ public static class Parser
                 return;
             }
 
-            // argument/option cleanups specific to help
-            foreach (var option in command.Options)
-            {
-                option.EnsureHelpName();
-            }
-
             if (IsInNuGetCommandTree(command))
             {
                 NuGetCommand.Run(context.ParseResult, ProcessLifecycle.CancellationToken);
@@ -597,7 +590,7 @@ public static class Parser
                     msbuildPath: null,
                     CommandServices.CreateDefault()).Execute(ProcessLifecycle.CancellationToken);
                 context.Output.WriteLine();
-                additionalOption(context);
+                AdditionalOption(context);
             }
             else if (command is VSTestCommandDefinition)
             {
@@ -622,35 +615,10 @@ public static class Parser
             }
             else
             {
-                // TODO: avoid modifying the commands:
-                // https://github.com/dotnet/sdk/issues/52136
-
-                if (command.Name.Equals(ListReferenceCommandDefinition.Name))
+                if (command is WorkloadSearchCommandDefinition workloadSearchCommand)
                 {
-                    Command? listCommand = command.Parents.Single() as Command;
-                    if (listCommand is not null)
-                    {
-                        for (int i = 0; i < listCommand.Arguments.Count; i++)
-                        {
-                            if (listCommand.Arguments[i].Name == CliStrings.SolutionOrProjectArgumentName)
-                            {
-                                // Name is immutable now, so we create a new Argument with the right name..
-                                listCommand.Arguments[i] = ListCommandDefinition.CreateSlnOrProjectArgument(CliStrings.ProjectArgumentName, CliStrings.ProjectArgumentDescription);
-                            }
-                        }
-                    }
-                }
-                else if (command.Name.Equals(AddPackageCommandDefinition.Name) || command.Name.Equals(AddCommandDefinition.Name))
-                {
-                    // Don't show package completions in help
-                    foreach (var argument in command.Arguments)
-                    {
-                        argument.CompletionSources.Clear();
-                    }
-                }
-                else if (command is WorkloadSearchCommandDefinition workloadSearchCommand)
-                {
-                    // Set shorter description for displaying parent command help.
+                    // TODO: Replace with a short-help/long-help concept for command descriptions instead of
+                    // modifying the shared command (https://github.com/dotnet/sdk/issues/52136).
                     workloadSearchCommand.VersionCommand.Description = CliStrings.ShortWorkloadSearchVersionDescription;
                 }
 
