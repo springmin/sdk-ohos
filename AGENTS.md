@@ -181,11 +181,13 @@ gates, feeds, signing steps, and install workarounds in these forks.
 - Install a release: `sh eng/ohos-install/install-dotnet-ohos.sh sdk` (or `runtime`);
   `INSTALL_DIR` overrides `$HOME/.dotnet`. OpenHarmony executes only ELF files that
   carry a `.codesign` section, so never strip signatures or run an unsigned tarball.
-- NativeAOT is disabled for `openharmony` in `Directory.Build.props`: this fork has no
-  OpenHarmony NativeAOT toolchain and the SDK must not contain a `dotnet-aot` native
-  library. Do not re-enable it without a real toolchain and end-to-end AOT validation.
-  Upstream treats NativeAOT as effectively required for a supported SDK platform; this
-  disablement is a port limitation, not a precedent.
+- NativeAOT is enabled for `openharmony` through the synced Arcade
+  `NativeAotSupported.props` (the fork no longer ships a local `NativeAotSupported=false`
+  override). `src/Layout/Directory.Build.props` still keeps the SDK's own `dotnet-aot`
+  layout publish behind the `_DotnetAotTargetOSSupported` whitelist; that is an explicit
+  SDK platform limitation, not a `NativeAotSupported` gate. Do not re-enable the
+  `dotnet-aot` layout publish without a real OpenHarmony toolchain and end-to-end AOT
+  validation.
 - The SDK tarball is post-processed by `eng/ohos-install/build/patch-msbuild-pipe.py` so
   MSBuild/Roslyn pipes use `TMPDIR`; OpenHarmony denies AF_UNIX `bind()` in `/tmp`. Do
   not drop this step, or task hosts fail with MSB4216 and compilers silently fall back
