@@ -194,14 +194,18 @@ else
     fi
   done
   info "Stage 2: aspnetcore shared framework build (standard runtime feed)"
-  "$ASCORE_REPO/eng/ohos/build-openharmony.sh" \
-    --arch "$ARCH" \
-    --configuration "$CONFIG" \
-    --runtime-version "$RUNTIME_VERSION" \
-    --runtime-feed "$FEED" \
-    --no-download \
-    --dotnet "$dotnet_asp" 2>&1 | tee -a "$LOG" \
-    || die "aspnetcore build failed"
+  # Arcade derives RepoRoot from the current directory; invoke from the
+  # aspnetcore checkout so all repo-relative properties resolve correctly.
+  (
+    cd "$ASCORE_REPO"
+    "$ASCORE_REPO/eng/ohos/build-openharmony.sh" \
+      --arch "$ARCH" \
+      --configuration "$CONFIG" \
+      --runtime-version "$RUNTIME_VERSION" \
+      --runtime-feed "$FEED" \
+      --no-download \
+      --dotnet "$dotnet_asp"
+  ) 2>&1 | tee -a "$LOG" || die "aspnetcore build failed"
   aship="$ASCORE_REPO/artifacts/packages/$CONFIG/Shipping"
   for f in "$aship"/Microsoft.AspNetCore.App.Runtime.openharmony-"$ARCH"*.nupkg "$aship"/aspnetcore-runtime-*.tar.gz; do
     [ -f "$f" ] || continue
