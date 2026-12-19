@@ -1,0 +1,22 @@
+name: ohos-nativeaot-gate-guard
+
+# Prevent regressions of the OpenHarmony NativeAotSupported gate removal.
+# OpenHarmony must stay enabled by the vendored Arcade props and no platform
+# specific NativeAotSupported=false override or build argument may return.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Verify OpenHarmony NativeAOT gate policy
+        run: sh eng/ohos-install/tests/check-nativeaot-gate-removal.sh
