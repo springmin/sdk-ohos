@@ -219,15 +219,14 @@ else
     || die "aspnetcore build produced no App.Runtime pack"
 fi
 
-# Start the localhost asset server used by the SDK restore.
-if ! curl -sf --max-time 2 "http://localhost:$ASSET_PORT/" >/dev/null 2>&1; then
-  (cd "$ASSETS" && nohup python3 -m http.server "$ASSET_PORT" >"$WORK/http-server.log" 2>&1 &)
-  sleep 1
-  curl -sf --max-time 2 "http://localhost:$ASSET_PORT/" >/dev/null 2>&1 \
-    || die "asset HTTP server failed to start on :$ASSET_PORT"
-fi
-curl -sfI "http://localhost:$ASSET_PORT/Runtime/$RUNTIME_VERSION/dotnet-runtime-$RUNTIME_VERSION-$RID.tar.gz" >/dev/null \
-  || die "asset HTTP server does not serve the runtime tarball"
+ASSET_SERVER_PID=""
+cleanup_asset_server() {
+  if [ -n "$ASSET_SERVER_PID" ]; then
+    kill "$ASSET_SERVER_PID" 2>/dev/null || true
+    wait "$ASSET_SERVER_PID" 2>/dev/null || true
+  fi
+}
+trap cleanup_asset_server EXIT
 
 if [ "$RUN_SDK" = 1 ]; then
   info "Stage 3: SDK redist build/packaging (pack-sdk.sh, standard feed)"
@@ -246,6 +245,16 @@ if [ "$RUN_SDK" = 1 ]; then
     [ -f "$FEED/Microsoft.NETCore.App.Runtime.$rid.$RUNTIME_VERSION.nupkg" ] \
       || die "missing host resolver pack: Microsoft.NETCore.App.Runtime.$rid.$RUNTIME_VERSION.nupkg"
   done
+  # Start the localhost asset server used by the SDK restore.
+  if ! curl -sf --max-time 2 "http://localhost:$ASSET_PORT/" >/dev/null 2>&1; then
+    (cd "$ASSETS" && exec python3 -m http.server "$ASSET_PORT" </dev/null >"$WORK/http-server.log" 2>&1) &
+    ASSET_SERVER_PID=$!
+    sleep 1
+    curl -sf --max-time 2 "http://localhost:$ASSET_PORT/" >/dev/null 2>&1 \
+      || die "asset HTTP server failed to start on :$ASSET_PORT"
+  fi
+  curl -sfI "http://localhost:$ASSET_PORT/Runtime/$RUNTIME_VERSION/dotnet-runtime-$RUNTIME_VERSION-$RID.tar.gz" >/dev/null \
+    || die "asset HTTP server does not serve the runtime tarball"
   export DOTNET="$dotnet_sdk" OPENSSL_VERSION="${OPENSSL_VERSION:-3.5.10}" ASSET_PORT
   pack_args=(
     --sdk-repo="$SDK_REPO"

@@ -119,7 +119,7 @@ def main() -> int:
     }
     for rid, (size, digest) in BASES.items():
         src = fetch(rid, args.source_dir or None, cache)
-        dst = os.path.join(out, f"microsoft.netcore.app.runtime.{rid}.{args.target_version}.nupkg")
+        dst = os.path.join(out, f"Microsoft.NETCore.App.Runtime.{rid}.{args.target_version}.nupkg")
         rewrite(src, dst, args.target_version)
         provenance["packages"][rid] = {
             "source_url": URL.format(rid=rid, version=SOURCE_VERSION),
