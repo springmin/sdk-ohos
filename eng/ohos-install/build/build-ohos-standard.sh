@@ -131,6 +131,9 @@ info "validated standard runtime artifact set (${#required[@]} required files)"
 # Stage feed + runtime tarball layout for the downstream standard builds.
 find "$RUNTIME_FEED" -maxdepth 1 -name '*.nupkg' ! -name '*.symbols.nupkg' -exec cp -f {} "$FEED/" \;
 cp -f "$RUNTIME_FEED/dotnet-runtime-$RUNTIME_VERSION-$RID.tar.gz" "$ASSETS/"
+# The aspnetcore build script takes the runtime tarball from its --runtime-feed
+# directory as well as the runtime pack; keep the standard layout in one feed.
+cp -f "$RUNTIME_FEED/dotnet-runtime-$RUNTIME_VERSION-$RID.tar.gz" "$FEED/"
 echo "$RUNTIME_VERSION" > "$WORK/rt-version.txt"
 
 # pack-sdk's SDK restore fetches the runtime tarball through PublicBaseURL under
