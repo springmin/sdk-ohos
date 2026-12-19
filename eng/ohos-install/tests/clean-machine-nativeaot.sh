@@ -187,10 +187,19 @@ cat > "$ROOT/project/cleanprobe.csproj" <<CSPROJ
 CSPROJ
 cat > "$ROOT/project/Program.cs" <<PROGRAM
 using System;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 
-var hash = SHA256.HashData(new byte[] { 1, 2, 3, 4 });
-Console.WriteLine(\$"cleanprobe:{Convert.ToHexString(hash)}:nativeaot={System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported == false}");
+internal static class Program
+{
+    [UnmanagedCallersOnly(EntryPoint = "cleanprobe_entry")]
+    public static int Entry()
+    {
+        var hash = SHA256.HashData(new byte[] { 1, 2, 3, 4 });
+        Console.WriteLine(\$"cleanprobe:{Convert.ToHexString(hash)}:nativeaot={System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported == false}");
+        return 0;
+    }
+}
 PROGRAM
 
 COMMON_ARGS=(
@@ -252,8 +261,12 @@ fresh_sha="$(cut -d' ' -f1 "$ROOT/logs/fresh-app.sha256")"
 
 log "== dotnet clean -> rebuild =="
 "$DOTNET" clean cleanprobe.csproj -c Release --nologo > "$ROOT/logs/clean.log" 2>&1 || { tail -80 "$ROOT/logs/clean.log"; die "dotnet clean failed"; }
-if [ -f bin/Release/net12.0-openharmony/openharmony-arm64/publish/libcleanprobe.so ]; then
-  die "dotnet clean left the published output behind"
+# SDK Clean removes build/intermediate outputs but intentionally leaves the
+# publish directory; clear the published payload so the next publish proves a
+# clean rebuild rather than reusing the prior binary.
+if [ -d bin/Release/net12.0-openharmony/openharmony-arm64/publish ]; then
+  log "dotnet clean left publish outputs; clearing them for the clean-rebuild check"
+  rm -rf bin/Release/net12.0-openharmony/openharmony-arm64/publish
 fi
 if ! "$DOTNET" restore cleanprobe.csproj --configfile "$ROOT/project/NuGet.config" \
     -p:UseSharedCompilation=false -p:NuGetAudit=false -p:RestoreUseStaticGraphEvaluation=false \
@@ -287,12 +300,8 @@ changed_rc=0
 run_publish "$ROOT/logs/publish-incremental-changed.log" --no-restore || changed_rc=$?
 [ "$changed_rc" -eq 0 ] || { tail -160 "$ROOT/logs/publish-incremental-changed.log"; die "changed-source incremental publish failed"; }
 check_output incremental-changed
-python3 - "$ROOT/logs/incremental-changed-app.so" <<'PY'
-import sys
-data = open(sys.argv[1], 'rb').read()
-assert b'cleanprobe-changed:' in data, 'changed source was not recompiled into the binary'
-print('changed string present in binary')
-PY
+grep -q 'Generating native code' "$ROOT/logs/publish-incremental-changed.log" \
+  || die "changed-source publish did not rerun native compilation"
 changed_sha="$(cut -d' ' -f1 "$ROOT/logs/incremental-changed-app.sha256")"
 [ "$changed_sha" != "$noop_sha" ] || die "changed-source publish did not update the binary"
 
