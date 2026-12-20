@@ -4,6 +4,13 @@ Status of the GitHub Actions work that keeps OpenHarmony build products off the
 device and reproducible. Updated after the .NET 11 + MAUI 11.0.10 GA freeze
 (2026-11-27).
 
+> **Historical note (2026-12-20):** this page records the 2026-11/12 .NET 11 +
+> MAUI 11.0.10 freeze work. Current 12.0 status is recorded in
+> `docs/plans/2026-12-17-ohos-fork-only-ledger.md`,
+> `docs/plans/2026-12-11-ohos-12.0-readiness.md`, and runtime-ohos
+> `docs/plans/2026-12-18-ohos-nativeaot-unsupported-removal-plan.md`; dated
+> "Still open" notes below are historical unless reconfirmed there.
+
 ## What runs where
 
 | Job (workflow) | Host | Produces | Status |

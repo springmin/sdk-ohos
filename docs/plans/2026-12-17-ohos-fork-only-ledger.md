@@ -135,3 +135,55 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   check and `verify-sdk-artifact.sh` gate passed (`sdk-artifact: PASS`); artifact
   `ohos-build-openharmony-arm64-50229413714` (528,358,256 bytes, SHA-256
   `841f64e6393e7282f58154b974b7e1494a2284cac6449f05ceea4d3f788faf54`) was uploaded.
+
+## 12.0 standard build and gate-removal closeout (2026-12-19/20)
+
+- 12.0 standard runtime -> aspnetcore -> SDK product chain completed:
+  - runtime `allpacks` + consumer E2E run `50489877861` **SUCCESS** (direct-archive runtime feed
+    artifact `17311880564`, 215,615,666 B; direct archive member SHA-256 `8dad27d357...`, no
+    `opensslshim.c.o`, 569 undefined OpenSSL symbols).
+  - fork prerelease workload bundle `ci-openharmony-workload-12-r5`:
+    `openharmony-workload-1.0.19.tar.gz` (54,814,500 B, SHA-256
+    `8bc7a23b63487ae11db649dbbbf0837253f15e111aa00352d31afe2e20ce9a2f`).
+  - SDK standard full product run `50494228448` **SUCCESS** (job `155803374078`, 2026-12-19):
+    final SDK tarball `dotnet-sdk-12.0.100-openharmony-arm64.tar.gz` 196,410,592 B, SHA-256
+    `a3c25061558d325aaafb9b270a69e32e9c222de4b493ed72969f2503e7a0f0af`, 4858 entries, shared
+    crypto shim OpenSSL 3.5.10 LTS; artifact `ohos-standard-full-build` id `17312975765`,
+    195,565,824 B.
+  - fresh-artifact clean-machine NativeAOT matrix in
+    `/tmp/opencode/clean-nativeaot-ci-final`: **PASS** (fresh/clean/no-op
+    `67e802bd79d386313847ab5eef3e5e07b452b6c7b35ae1a6586111ffad7b8f61`, changed-source
+    `4c447b505ae2733b8d708af3d30cbc9554ff8d3af23c7fabbcd79b38ccf58311`, matched-archive override
+    `3f1e89c0579a96f0c339138d80a8ca131b11843890ea573439b32d2c89726c4a`; AArch64,
+    `NEEDED` only `libc.so`, OpenSSL 3.5.10 statically linked).
+- NativeAOT gate removal: active `feature/openharmony` vendored
+  `eng/common/native/NativeAotSupported.props` has no OpenHarmony deny entry; gate-guard
+  `ohos-nativeaot-gate-guard.yml` + `check-nativeaot-gate-removal.sh` added and passing;
+  `ohos-install-tests` feature-branch runs passing (latest recorded `50503977748` SUCCESS at
+  head `8b2c411eca`).
+- Standard workflow defaults pinned in `.github/workflows/ohos-standard-full-build.yml`:
+  `workload_version=1.0.19`, `workload_tag=ci-openharmony-workload-12-r5`,
+  `workload_sha256=8bc7a23b...`, `buildid=20261219.3`. `versions.env` product pins remain
+  `SDK_BAND=11.0.100` / `WORKLOAD_BUNDLE_VERSION=1.0.14` intentionally until official 12.0
+  release assets exist.
+- Upstream/runtime status:
+  - `dotnet/runtime#139493` (ICU loader) **MERGED** `926e92a13d`;
+  - `dotnet/runtime#139498` (ILCompiler native sources) **MERGED** `8208034bef8b`;
+  - `dotnet/runtime#139497` **closed** 2026-12-20 as downstream-only (first close
+    `02:02:15Z`, accidental reopen `02:10:46Z`, re-closed `07:30:06Z`);
+  - `dotnet/arcade#17948` (one-line `NativeAotSupported.props` removal) **open**, CI 10/10
+    success, `mergeable_state=blocked` awaiting review; prepared branch head
+    `42f4020043f5443d80d60d657cce4fd19629ef0e`, base `5d88130fdd1a`;
+  - tracked `scheduled` `ohos-clean-machine-nativeaot` run `50542508474` (head
+    `8b2c411eca`, 2026-12-19T21:33:55Z) remains **queued** waiting for self-hosted runner;
+    local matrix already PASS;
+  - 11.0.2 frozen branches remain blocked on official runtime/aspnetcore 11.0.2 packs
+    (expected 2027-01-12); `release/ohos-11.0.102` `ohos-install-tests` remains red on
+    `Codesign FileWrites clean contract` and `NativeAOT/Crossgen2 mirror resolution` while
+    pinned to unpublished workload 1.0.8.
+- Prepared follow-up docs/runtime artifacts: `runtime-ohos`
+  `docs/plans/2026-12-20-ohos-post-arcade-sync-and-upstream-prep.md`,
+  `docs/plans/2026-12-20-ohos-11.0.2-backport-prep.md`, and
+  `scripts/check-arcade-removal-rollout.sh` (11 PASS baseline); still open:
+  official 12.0 release assets/pin flip, physical API 20 HAP/ArkUI/Ability and API 21-25
+  coverage, MAUI product finish, tzdata/sandbox follow-up, and upstream review.

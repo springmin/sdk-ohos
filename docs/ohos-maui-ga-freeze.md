@@ -2,6 +2,13 @@
 
 Status: frozen after the M0–M4 validation described below.
 
+> **Historical note (2026-12-20):** this document records the .NET 11 +
+> MAUI 11.0.10 GA freeze/servicing baseline (including historical 3.6.5
+> references). Current 12.0 development status and remaining follow-ups are in
+> `docs/plans/2026-12-17-ohos-fork-only-ledger.md`,
+> `docs/plans/2026-12-11-ohos-12.0-readiness.md`, and runtime-ohos
+> `docs/plans/2026-12-18-ohos-nativeaot-unsupported-removal-plan.md`.
+
 > **r2 refresh (2026-11-29):** the current kit is
 > `kit-11.0.100-maui-11.0.10-r2` with SDK `v11.0.100-openharmony-r2`
 > (`e395a47c79b1...`), workload 1.0.2 (`7435ce70c0b9...`) and the static
