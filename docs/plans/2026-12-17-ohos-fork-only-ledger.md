@@ -150,8 +150,9 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
     `ebe45649905ff23240d157f0c763c5ab6ae483233523bd849eec4d6ed7334e06`), manifest 1.0.21 with
     repacked Sdk 1.0.8 (TZDIR staging, rebuilt ArkTS shells, TZDIR host); API 20/23/26 container
     and API 26 device TZDIR tests passed; clean minimal-SDK install verified upgrading from Sdk
-    1.0.7 to 1.0.8 and building a HAP with tzdata.zip. The earlier r6/1.0.20 kept Sdk 1.0.7
-    content in place; install skipped replacing the existing pack, so r7 supersedes it.
+    1.0.7 to 1.0.8 and building a HAP with tzdata.zip; `ohos-standard-full-build` r7 dispatch run
+    `50778582382` completed success. The earlier r6/1.0.20 kept Sdk 1.0.7 content in place;
+    install skipped replacing the existing pack, so r7 supersedes it.
   - SDK standard full product run `50494228448` **SUCCESS** (job `155803374078`, 2026-12-19):
     final SDK tarball `dotnet-sdk-12.0.100-openharmony-arm64.tar.gz` 196,410,592 B, SHA-256
     `a3c25061558d325aaafb9b270a69e32e9c222de4b493ed72969f2503e7a0f0af`, 4858 entries, shared
