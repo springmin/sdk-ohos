@@ -189,7 +189,9 @@ Added PackageDownload for Microsoft.NETCore.App.Runtime.NativeAOT.linux-musl-arm
 > override `3f1e89c0...`，均 AArch64、6,265,184 B、`NEEDED` 仅 `libc.so`、OpenSSL 3.5.10
 > 静态链接；恢复的 runtime-pack archive 为 direct）。`ohos-standard-full-build.yml` 的默认
 > workload pin 已固化到 `ci-openharmony-workload-12-r5`（SHA-256 `8bc7a23b...`），默认
-> `buildid` 为 `20261219.3`。
+> `buildid` 为 `20261219.3`。2026-12-21 起开发工作流 pin 已更新到
+> `ci-openharmony-workload-12-r6` / `1.0.20`（SHA-256 `5ee48d00...`，Sdk pack 1.0.7 含
+> TZDIR staging/host），r5 仍是不可变历史预发布资产。
 
 > rc.1 线镜像 **`aot-packs-11.0.0-rc.1`** 保留（含 `linux-musl` / `win-x64` 官方回落件；
 > 旧 SDK 或需要映射回落路径时用 `AOT_PACKS_TAG=aot-packs-11.0.0-rc.1`）。

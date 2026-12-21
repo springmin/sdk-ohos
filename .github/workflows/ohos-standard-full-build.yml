@@ -30,15 +30,15 @@ on:
       workload_version:
         description: "Pinned OpenHarmony workload bundle version"
         required: true
-        default: "1.0.19"
+        default: "1.0.20"
       workload_sha256:
         description: "Pinned OpenHarmony workload bundle SHA-256"
         required: true
-        default: "8bc7a23b63487ae11db649dbbbf0837253f15e111aa00352d31afe2e20ce9a2f"
+        default: "5ee48d00a85711d82e3490c186761bc49f1f97e39af2cf2eee14292759e53f2c"
       workload_tag:
         description: "Fork release tag hosting the workload bundle"
         required: true
-        default: "ci-openharmony-workload-12-r5"
+        default: "ci-openharmony-workload-12-r6"
 
 permissions:
   actions: read
