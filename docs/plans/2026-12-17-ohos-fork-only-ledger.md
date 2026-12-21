@@ -145,11 +145,13 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   - fork prerelease workload bundle `ci-openharmony-workload-12-r5`:
     `openharmony-workload-1.0.19.tar.gz` (54,814,500 B, SHA-256
     `8bc7a23b63487ae11db649dbbbf0837253f15e111aa00352d31afe2e20ce9a2f`).
-  - 2026-12-21 repack: `ci-openharmony-workload-12-r6` carries
-    `openharmony-workload-1.0.20.tar.gz` (54,819,757 B, SHA-256
-    `5ee48d00a85711d82e3490c186761bc49f1f97e39af2cf2eee14292759e53f2c`), manifest 1.0.20 with
-    repacked Sdk 1.0.7 (TZDIR staging, rebuilt ArkTS shells, TZDIR host); API 20/23/26 container
-    and API 26 device TZDIR tests passed.
+  - 2026-12-21 repack: `ci-openharmony-workload-12-r7` carries
+    `openharmony-workload-1.0.21.tar.gz` (54,831,738 B, SHA-256
+    `ebe45649905ff23240d157f0c763c5ab6ae483233523bd849eec4d6ed7334e06`), manifest 1.0.21 with
+    repacked Sdk 1.0.8 (TZDIR staging, rebuilt ArkTS shells, TZDIR host); API 20/23/26 container
+    and API 26 device TZDIR tests passed; clean minimal-SDK install verified upgrading from Sdk
+    1.0.7 to 1.0.8 and building a HAP with tzdata.zip. The earlier r6/1.0.20 kept Sdk 1.0.7
+    content in place; install skipped replacing the existing pack, so r7 supersedes it.
   - SDK standard full product run `50494228448` **SUCCESS** (job `155803374078`, 2026-12-19):
     final SDK tarball `dotnet-sdk-12.0.100-openharmony-arm64.tar.gz` 196,410,592 B, SHA-256
     `a3c25061558d325aaafb9b270a69e32e9c222de4b493ed72969f2503e7a0f0af`, 4858 entries, shared
@@ -167,8 +169,8 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   `ohos-install-tests` feature-branch runs passing (latest recorded `50503977748` SUCCESS at
   head `8b2c411eca`).
 - Standard workflow defaults pinned in `.github/workflows/ohos-standard-full-build.yml`:
-  `workload_version=1.0.20`, `workload_tag=ci-openharmony-workload-12-r6`,
-  `workload_sha256=5ee48d00...`, `buildid=20261219.3` (previously r5/1.0.19).
+  `workload_version=1.0.21`, `workload_tag=ci-openharmony-workload-12-r7`,
+  `workload_sha256=ebe45649...`, `buildid=20261219.3` (previously r5/1.0.19).
   `versions.env` product pins remain
   `SDK_BAND=11.0.100` / `WORKLOAD_BUNDLE_VERSION=1.0.14` intentionally until official 12.0
   release assets exist.
