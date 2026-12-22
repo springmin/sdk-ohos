@@ -206,6 +206,20 @@ rtver="$RT_VERSION"
 # A stale dotnet-aot library in the reused redist layout would be archived into
 # the SDK tarball even though this build does not produce one (see the helper).
 prune_stale_sdk_aot_libs
+# Rehearsal-only fix for the 11.0.1 r8 branch after the gate-removal commit:
+# the 11.0.100-rc.2 bootstrap SDK's portable graph does not know openharmony-*,
+# and the branch lacks the r8-branch SDK overrides. Inject the fork graph into
+# every installed SDK under sdk/.dotnet and disable dotnet-aot AOT publish so
+# the SDK redist still builds managed dotnet-aot.dll without NativeAOT packs.
+eng_pgraph="$SDK_REPO/eng/PortableRuntimeIdentifierGraph.openharmony.json"
+[ -f "$eng_pgraph" ] || die "no eng portable graph at $eng_pgraph"
+for sd in "$SDK_REPO"/.dotnet/sdk/*/; do
+  [ -d "$sd" ] || continue
+  cp -f "$eng_pgraph" "$sd/PortableRuntimeIdentifierGraph.json"
+  if [ -f "$sd/RuntimeIdentifierGraph.json" ]; then
+    cp -f "$eng_pgraph" "$sd/RuntimeIdentifierGraph.json"
+  fi
+done
 # override ONLY Host/Runtime package versions (Ref/ILLink/Crossgen2 keep the
 # darc-flowed official versions — see Directory.Build.props =='' guards)
 ./build.sh -os openharmony -arch "$ARCH" -c "$CONFIG" \
@@ -216,6 +230,7 @@ prune_stale_sdk_aot_libs
   /p:PublicBaseURL=http://localhost:$ASSET_PORT/ \
   /p:RidGraphOverridePortableJson="$PWD/eng/PortableRuntimeIdentifierGraph.openharmony.json" \
   /p:IncludeAspNetCoreRuntime=false \
+  /p:PublishAot=false \
   /p:PreReleaseVersionLabel="$LABEL" /p:PreReleaseVersion="$PRE" /p:StabilizePackageVersion=true /p:DotNetFinalVersionKind=release /p:OfficialBuildId="$BUILDID" \
   2>&1 | tee -a "$LOG" || die "sdk build failed"
 info "sdk redist produced under $SDK_REPO/artifacts/bin/redist/$CONFIG/dotnet"
