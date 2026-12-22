@@ -1,5 +1,11 @@
 # HarmonyOS (ohos) 交叉编译 dotnet/sdk 执行记录
 
+> **Historical / superseded (2026-12-22):** 这是早期的 `linux-ohos` 交叉编译执行记录。
+> 其中的构建参数、RID 名（`linux-ohos`）和未勾选 checklist 均为历史状态，已被
+> `2026-12-11-ohos-12.0-readiness.md`、`2026-12-17-ohos-fork-only-ledger.md` 及 runtime
+> `2026-12-21-ohos-openbsd-model-reassessment-api20-23-26.md` 取代；不要把其中的 open checkbox
+> 当作当前待办。
+
 **日期:** 2026-08-14
 **分支:** `feature/ohos-cross-sdk`
 **目标:** 通过仿 linux-musl 模式添加 `linux-ohos` 目标支持，交叉编译出完整的 dotnet SDK

@@ -35,3 +35,15 @@ Until it exists, #1863 uses the SHA-pinned public release URL.
   `workload-1.0.12`; all gates passed.
 - P0 guards: PIC check, crypto gate, clean installer install.
 - 11.0.2 must use workload **1.0.13+** and keep the PIC-safe OpenSSL build.
+
+## 2026-12-22 status note
+
+- External signing material is now available and validated for the `mauidemo.dotnet.springmin.com`
+  bundle: `~/Documents/develop-cert/maui demo profDebug.p7b` + `maui demo.cer` +
+  `flectar-debug.p12` (`releasekey`); API26 and API22 HostApp product smoke passed with it.
+  The earlier note that the only profile was bound to `com.flectar.mail` is historical.
+- The device probes now support external signing, compileSdk override, API/TFM override and
+  automatic screen-timeout restore; physical API20/API23 full HAP matrices remain the release gate.
+- The full #59 acceptance suite / MAUI kit cutover is still tracked separately; see workload and
+  runtime long-term schedules for remaining work. Workload r8/1.0.22 is local-only pending GitHub
+  credentials; SDK workflow remains pinned to r7/1.0.21 until upload.

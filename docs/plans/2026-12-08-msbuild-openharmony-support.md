@@ -167,3 +167,13 @@ SDK/workload platform registration, then add a device-side `dotnet build`
 smoke test and a testhost check. If upstreaming, start with the runtime alias
 and the portable RID graph/platform registration; the MSBuild engine changes
 are small and only needed if the alias is rejected.
+
+## 2026-12-22 status note
+
+- MTP device test path is now validated on API 26 (xUnit v3 4.0.4 + MTP 2.5.3 proxy: 2/2 tests
+  passed) and the workload selftests cover the host/device contract; the VSTest testhost
+  limitation (ignores `DOTNET_ROOT`) remains a documented limitation unless fixed upstream.
+- MSBuild server/node reuse and `dotnet watch` on device are still unverified follow-ups.
+- Device-side `dotnet build` and SDK/workload flows have been validated repeatedly since; current
+  release status is in `2026-12-11-ohos-12.0-readiness.md` and
+  `runtime-ohos/docs/plans/2026-12-22-ohos-longterm-platform-schedule.md`.

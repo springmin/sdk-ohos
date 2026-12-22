@@ -196,3 +196,23 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   `scripts/check-arcade-removal-rollout.sh` (11 PASS baseline); still open:
   official 12.0 release assets/pin flip, physical API 20 HAP/ArkUI/Ability and API 21-25
   coverage, MAUI product finish, tzdata/sandbox follow-up, and upstream review.
+
+## 2026-12-22 status update (supersedes the stale parts above)
+
+- r7/1.0.21 (Sdk 1.0.8) remains the published SDK standard-workflow pin; r8/1.0.22
+  (Sdk 1.0.9, API 22 host dlsym compatibility fix) local bundle
+  `openharmony-workload-1.0.22.tar.gz` (54,831,369 B, SHA-256
+  `0aa27cf2b483ecc8ec508c5c1448ae809031046745ee0652b32fc4a5a7dd7221`) is built and
+  validated on API22/API26 (`hostapp product smoke`, ICU 72.1, trust `app`/`both`); GitHub
+  release upload `ci-openharmony-workload-12-r8` awaits credentials. After upload, update
+  `ohos-standard-full-build.yml` defaults to r8/1.0.22 and rerun full build.
+- Completed since 2026-12-20: tzdata/TZDIR bundle (API26 device + API20/23/26 containers),
+  CA/trust bundle (API26/API22 devices + containers), API26 sorted-chain X.509 opt-in
+  (`shim-ohos-check` run `50787662331`), PlatformImage P1 + host tests CI run
+  `50934402137`, API22 physical-device API20-22 band HostApp/ICU/trust validation.
+- Still open: official 12.0 runtime/aspnet/SDK/workload assets and product `versions.env`
+  pin flip; AOT/static-OpenSSL feed publication/pin; physical API20/API23 full HAP matrices
+  and API21/24/25 run coverage; `ohos-install-tests` on frozen `release/ohos-11.0.102`
+  (two known failures) wait official 11.0.2 packs (expected 2027-01-12) and backport;
+  `#17948` review/merge and `#139424`/`sdk#57618`/`#1863`; OpenSSL CVE dry-run/rN rehearsal
+  evidence; post-#1863 cleanup of historical 3.6.5 image/assertion references.
