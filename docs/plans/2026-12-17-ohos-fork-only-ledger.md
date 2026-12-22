@@ -199,13 +199,14 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
 
 ## 2026-12-22 status update (supersedes the stale parts above)
 
-- r7/1.0.21 (Sdk 1.0.8) remains the published SDK standard-workflow pin; r8/1.0.22
-  (Sdk 1.0.9, API 22 host dlsym compatibility fix) local bundle
+- r8/1.0.22 (Sdk 1.0.9, API 22 host dlsym compatibility fix) is now published as
+  `springmin/ohos-workload@ci-openharmony-workload-12-r8`:
   `openharmony-workload-1.0.22.tar.gz` (54,831,369 B, SHA-256
-  `0aa27cf2b483ecc8ec508c5c1448ae809031046745ee0652b32fc4a5a7dd7221`) is built and
-  validated on API22/API26 (`hostapp product smoke`, ICU 72.1, trust `app`/`both`); GitHub
-  release upload `ci-openharmony-workload-12-r8` awaits credentials. After upload, update
-  `ohos-standard-full-build.yml` defaults to r8/1.0.22 and rerun full build.
+  `0aa27cf2b483ecc8ec508c5c1448ae809031046745ee0652b32fc4a5a7dd7221`) + `SHA256SUMS`;
+  validated on API22/API26 (`hostapp product smoke`, ICU 72.1, trust `app`/`both`).
+  `.github/workflows/ohos-standard-full-build.yml` defaults were switched to r8/1.0.22 and the
+  standard full-build rerun is recorded in the readiness doc once complete; r7/1.0.21 remains an
+  immutable historical prerelease.
 - Completed since 2026-12-20: tzdata/TZDIR bundle (API26 device + API20/23/26 containers),
   CA/trust bundle (API26/API22 devices + containers), API26 sorted-chain X.509 opt-in
   (`shim-ohos-check` run `50787662331`), PlatformImage P1 + host tests CI run

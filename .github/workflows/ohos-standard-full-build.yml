@@ -8,6 +8,9 @@ name: ohos-standard-full-build
 # Validated direct-archive configuration (2026-12-19): runtime feed run
 # 50489877861, workload bundle ci-openharmony-workload-12-r5, buildid 20261219.3;
 # produces SDK tarball SHA-256 a3c25061558d325aaafb9b270a69e32e9c222de4b493ed72969f2503e7a0f0af.
+# 2026-12-22: defaults refreshed to workload 1.0.22 / r8 (Sdk pack 1.0.9 with the API 22
+# host dlsym compatibility fix). The r7/1.0.21 run 50778582382 remains the prior validated
+# dispatch; rerun the standard full build with r8 after the pin update.
 
 on:
   workflow_dispatch:
@@ -30,15 +33,15 @@ on:
       workload_version:
         description: "Pinned OpenHarmony workload bundle version"
         required: true
-        default: "1.0.21"
+        default: "1.0.22"
       workload_sha256:
         description: "Pinned OpenHarmony workload bundle SHA-256"
         required: true
-        default: "ebe45649905ff23240d157f0c763c5ab6ae483233523bd849eec4d6ed7334e06"
+        default: "0aa27cf2b483ecc8ec508c5c1448ae809031046745ee0652b32fc4a5a7dd7221"
       workload_tag:
         description: "Fork release tag hosting the workload bundle"
         required: true
-        default: "ci-openharmony-workload-12-r7"
+        default: "ci-openharmony-workload-12-r8"
 
 permissions:
   actions: read
