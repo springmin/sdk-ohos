@@ -204,8 +204,13 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   `openharmony-workload-1.0.22.tar.gz` (54,831,369 B, SHA-256
   `0aa27cf2b483ecc8ec508c5c1448ae809031046745ee0652b32fc4a5a7dd7221`) + `SHA256SUMS`;
   validated on API22/API26 (`hostapp product smoke`, ICU 72.1, trust `app`/`both`).
-  `.github/workflows/ohos-standard-full-build.yml` defaults were switched to r8/1.0.22 and the
-  standard full-build rerun is recorded in the readiness doc once complete; r7/1.0.21 remains an
+  `.github/workflows/ohos-standard-full-build.yml` defaults were switched to r8/1.0.22 (commit
+  `1b0678d9e1`) and the standard full-build rerun `50960686167` completed **success** on
+  2026-12-22: SDK tarball SHA-256
+  `ce5187c5a856c575c7cba46e80596113b33d584c6d38057a3001f3ba03e370b6` (4,650 entries,
+  shared crypto shim 5,098,584 B OpenSSL 3.5.10, ICU assets staged from workload 1.0.22);
+  artifact `ohos-standard-full-build` id `17506727307` (175,131,860 B, digest
+  `455621f8589d92cb0cb7a6bf1812d9e52acc76c6426fbb5ace4fd5d4c094fcfa`); r7/1.0.21 remains an
   immutable historical prerelease.
 - Completed since 2026-12-20: tzdata/TZDIR bundle (API26 device + API20/23/26 containers),
   CA/trust bundle (API26/API22 devices + containers), API26 sorted-chain X.509 opt-in
