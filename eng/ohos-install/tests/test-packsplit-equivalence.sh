@@ -51,6 +51,19 @@ done
 mkdir -p "$BASE/ndk" "$BASE/openssl/lib" "$BASE/icu/lib"
 : > "$BASE/openssl/lib/libcrypto.a"
 
+# Stage-4 injects the fork RID graph into the bootstrap SDK(s) installed under
+# .dotnet/sdk before build.sh. Seed the fake SDK repo with the eng graph and
+# stale portable/legacy graphs, including one SDK that only has the portable
+# file, so the split pipeline's injection can be asserted below.
+mkdir -p "$BASE/sdk-repo/eng" \
+         "$BASE/sdk-repo/.dotnet/sdk/11.0.100" \
+         "$BASE/sdk-repo/.dotnet/sdk/11.0.100-rc.1"
+cp "$WT/eng/PortableRuntimeIdentifierGraph.openharmony.json" \
+   "$BASE/sdk-repo/eng/PortableRuntimeIdentifierGraph.openharmony.json"
+printf '{"runtimes":{}}\n' > "$BASE/sdk-repo/.dotnet/sdk/11.0.100/PortableRuntimeIdentifierGraph.json"
+printf '{"runtimes":{}}\n' > "$BASE/sdk-repo/.dotnet/sdk/11.0.100/RuntimeIdentifierGraph.json"
+printf '{"runtimes":{}}\n' > "$BASE/sdk-repo/.dotnet/sdk/11.0.100-rc.1/PortableRuntimeIdentifierGraph.json"
+
 # Stage-4 now embeds both API-band ICU asset sets from the pinned workload
 # bundle into the SDK tarball; give the stubbed build a valid fixture bundle so
 # the real helper runs and the differential remains about packaging flow.
@@ -68,7 +81,11 @@ struct.pack_into("<H", elf, 18, 183)
 for release, (version, data_name, data) in releases.items():
     d = os.path.join(root, "icu", release)
     os.makedirs(d, exist_ok=True)
-    files = {"libhmicuuc.z.so": bytes(elf), "libhmicui18n.z.so": bytes(elf), data_name: data}
+    # sdk-icu-layout refresh-signed requires the signed ELF marker after the
+    # stage-4 signing hook; carry it in the synthetic fixture so the real
+    # refresh-signed step succeeds in both pipelines.
+    signed_elf = bytes(elf) + b".codesign\x00"
+    files = {"libhmicuuc.z.so": signed_elf, "libhmicui18n.z.so": signed_elf, data_name: data}
     lines = ["info|%s|%s|%s" % (version, release, data_name)]
     for kind, name, cls, machine in (
         ("lib", "libhmicuuc.z.so", 2, 183),
@@ -245,6 +262,20 @@ compare_case() { # <case-name> <with-rtver> [extra args...]
 
 rc=0
 compare_case with-rtver 1 || rc=1
+_eng_graph="$BASE/sdk-repo/eng/PortableRuntimeIdentifierGraph.openharmony.json"
+for _f in \
+    .dotnet/sdk/11.0.100/PortableRuntimeIdentifierGraph.json \
+    .dotnet/sdk/11.0.100/RuntimeIdentifierGraph.json \
+    .dotnet/sdk/11.0.100-rc.1/PortableRuntimeIdentifierGraph.json; do
+  if cmp -s "$_eng_graph" "$BASE/sdk-repo/$_f"; then
+    echo "RID graph injection: updated $_f"
+  else
+    echo "CASE with-rtver: RID graph injection missed $_f"; rc=1
+  fi
+done
+if [ -e "$BASE/sdk-repo/.dotnet/sdk/11.0.100-rc.1/RuntimeIdentifierGraph.json" ]; then
+  echo "CASE with-rtver: injection created a legacy graph file where none existed"; rc=1
+fi
 compare_case fallback-version 0 || rc=1
 compare_case skip-sdk 1 --skip-sdk || rc=1
 compare_case unknown-arg 1 --help || rc=1
