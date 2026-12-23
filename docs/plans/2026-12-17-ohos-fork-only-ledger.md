@@ -226,11 +226,14 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
 ## 2026-12-23 11.0.2 candidate and runner recovery
 
 - New non-frozen candidate branch `sdk-ohos:prep/11.0.102` created from frozen
-  `release/ohos-11.0.102` @ `4f2c0928fe` and pushed (`497f5ddf41`). It carries the two
-  CVE-rehearsal findings: pinned/exported `REF_PACK_SHA256` (`a4e8ea8637`, equivalent to
-  `d9d6235259`) and fork RID graph injection into bootstrap SDKs before the SDK redist
-  build (`497f5ddf41`, equivalent to rehearsal `c79263cfa5`); `PublishAot=false` and
-  `SkipBundledWorkloadManifests=true` were already present. Frozen branches untouched.
+  `release/ohos-11.0.102` @ `4f2c0928fe` and pushed (current head `e60834878e`). It carries
+  the two CVE-rehearsal findings: pinned/exported `REF_PACK_SHA256` (`a4e8ea8637`,
+  equivalent to `d9d6235259`) and fork RID graph injection into bootstrap SDKs before the
+  SDK redist build (`497f5ddf41`, equivalent to rehearsal `c79263cfa5`); `PublishAot=false`
+  and `SkipBundledWorkloadManifests=true` were already present. `e60834878e` also defaults
+  `release-11.0.2.sh` validation dispatch to workflow ref/sdk_ref `prep/11.0.102` (release
+  shape keeps `sdk_ref=release/ohos-11.0.102`) and adds the offline
+  `test-release-11.0.2-dispatch.sh` to `ohos-install-tests`. Frozen branches untouched.
 - Offline validation on the candidate: `test-openssl-pic-guard.sh` PASS,
   `test-sdk-icu-assets.sh` 57/57 PASS, `test-clean-machine-plan.sh` OK
   (`11.0.102 / workload 1.0.8`); full build still blocked on official 11.0.2 packs
