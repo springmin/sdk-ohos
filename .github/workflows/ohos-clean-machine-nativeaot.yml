@@ -7,8 +7,8 @@ name: ohos-clean-machine-nativeaot
 # workflow for producing the SDK tarball and runtime feed inputs.
 
 on:
-  schedule:
-    - cron: '30 18 * * *'
+  # Manual only: every workflow_dispatch input is required, so a scheduled run
+  # would queue and fail the input check without any built artifacts.
   workflow_dispatch:
     inputs:
       sdk_tarball:
