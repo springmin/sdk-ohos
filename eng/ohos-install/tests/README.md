@@ -29,6 +29,9 @@ needed) and prints a PASS/FAIL summary:
 - `test-clean-machine-plan.sh` — offline dry-run contract for `clean-machine-ga.sh` (published
   SHAs, isolated install, 826/JIT/AOT phases). The full clean-machine gate is the self-hosted
   `.github/workflows/ohos-clean-machine.yml` job; see `clean-machine-ga.sh` for its env surface.
+- `test-release-11.0.2-dispatch.sh` — offline contract for `release-11.0.2.sh --print-dispatch`:
+  validation defaults to workflow ref and `sdk_ref` `prep/11.0.102`, release keeps
+  `sdk_ref=release/ohos-11.0.102`, and `WORKFLOW_REF`/`SDK_REF` overrides are honored.
 
 `check-elf-codesign.py` is a standalone, offline checker for the OpenHarmony `.codesign` ELF
 section (port of the runtime half of `ElfSigner.IsValidlySigned`):
