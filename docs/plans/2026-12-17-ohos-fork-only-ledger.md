@@ -222,3 +222,22 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   (two known failures) wait official 11.0.2 packs (expected 2027-01-12) and backport;
   `#17948` review/merge and `#139424`/`sdk#57618`/`#1863`; OpenSSL CVE dry-run/rN rehearsal
   evidence; post-#1863 cleanup of historical 3.6.5 image/assertion references.
+
+## 2026-12-23 11.0.2 candidate and runner recovery
+
+- New non-frozen candidate branch `sdk-ohos:prep/11.0.102` created from frozen
+  `release/ohos-11.0.102` @ `4f2c0928fe` and pushed (`497f5ddf41`). It carries the two
+  CVE-rehearsal findings: pinned/exported `REF_PACK_SHA256` (`a4e8ea8637`, equivalent to
+  `d9d6235259`) and fork RID graph injection into bootstrap SDKs before the SDK redist
+  build (`497f5ddf41`, equivalent to rehearsal `c79263cfa5`); `PublishAot=false` and
+  `SkipBundledWorkloadManifests=true` were already present. Frozen branches untouched.
+- Offline validation on the candidate: `test-openssl-pic-guard.sh` PASS,
+  `test-sdk-icu-assets.sh` 57/57 PASS, `test-clean-machine-plan.sh` OK
+  (`11.0.102 / workload 1.0.8`); full build still blocked on official 11.0.2 packs
+  (expected 2027-01-12).
+- Restored self-hosted runners `ohos-arm64-02` (sdk-ohos) and `ohos-arm64-aspnet-01`
+  (aspnetcore-ohos) via their `supervise.sh` scripts; both online/idle at
+  2026-12-23T09:16Z. Cancelled the three stale queued scheduled runs (`51197353432`,
+  `51189707052`, `50931201639`); queue empty, their `probe-real-build` jobs drained.
+  Removed the invalid `schedule` trigger from `ohos-clean-machine-nativeaot.yml`
+  (`097e3f27a5`) because all dispatch inputs are required and scheduled runs had none.
