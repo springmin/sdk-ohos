@@ -71,3 +71,7 @@ jobs:
       - name: SDK ICU asset layout and full-globalization profile
         if: ${{ !cancelled() }}
         run: sh eng/ohos-install/tests/test-sdk-icu-assets.sh
+
+      - name: 11.0.2 release dispatch defaults
+        if: ${{ !cancelled() }}
+        run: sh eng/ohos-install/tests/test-release-11.0.2-dispatch.sh

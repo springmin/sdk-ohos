@@ -7,12 +7,12 @@
 #   GH_TOKEN=... sh eng/ohos-install/release-11.0.2.sh [options]
 #
 #   --apply       rewrite BOOTSTRAP_SDK_VERSION/BOOTSTRAP_RUNTIME_VERSION in
-#                 versions.env (backup first); review, commit and push prep/11.0.2
+#                 versions.env (backup first); review, commit and push prep/11.0.102
 #   --dispatch    trigger ohos-full-build (release shape uses SDK 11.0.102;
 #                 requires GH_TOKEN)
 #   --verify      check the runtime/aspnetcore and SDK 11.0.102 release assets
 #   --full        --apply + --dispatch
-#   --validation  dispatch with sdk_ref=prep/11.0.2, skip_sdk=true and
+#   --validation  dispatch with sdk_ref=prep/11.0.102, skip_sdk=true and
 #                 upload_release=false (pack validation only)
 #   --print-dispatch  print the dispatch payload and exit (no token needed)
 #   --finalize-sdk    after the SDK release: bump SDK_RELEASE_TAG/SDK_VERSION
@@ -42,6 +42,10 @@ SDK_TAG="${SDK_RELEASE_TAG_11_0_2:-v11.0.102-openharmony}"
 # upstream bump to 11.0.103 fails the preflight instead of publishing 102.
 SDK_TAG_VERSION="$(printf '%s' "${SDK_TAG#v}" | sed 's/-openharmony.*//')"
 [ -n "$SDK_TAG_VERSION" ] || { echo "ERROR: cannot derive the SDK version from SDK_TAG=$SDK_TAG" >&2; exit 2; }
+# The candidate branch owns the 11.0.2 validation workflow by default;
+# WORKFLOW_REF/CANDIDATE_REF/SDK_REF can override the dispatch targets.
+CANDIDATE_REF="${CANDIDATE_REF:-prep/11.0.102}"
+WORKFLOW_REF="${WORKFLOW_REF:-$CANDIDATE_REF}"
 SDK_REF="${SDK_REF:-}"
 AOT_MIRROR="${AOT_MIRROR:-}"
 
@@ -92,7 +96,7 @@ make_payload() { # JSON on stdout; sets PAYLOAD_* for the caller
     if [ "$VALIDATION" = 1 ]; then
         PAYLOAD_SKIP=true
         PAYLOAD_UPLOAD=false
-        PAYLOAD_SDK_REF="${SDK_REF:-prep/11.0.2}"
+        PAYLOAD_SDK_REF="${SDK_REF:-$CANDIDATE_REF}"
         PAYLOAD_AOT="${AOT_MIRROR:-false}"
     else
         PAYLOAD_SKIP=false
@@ -100,9 +104,9 @@ make_payload() { # JSON on stdout; sets PAYLOAD_* for the caller
         PAYLOAD_SDK_REF="${SDK_REF:-release/ohos-11.0.102}"
         PAYLOAD_AOT="${AOT_MIRROR:-true}"
     fi
-    python3 - "$BUILDID" "$PAYLOAD_SKIP" "$PAYLOAD_UPLOAD" "$PAYLOAD_SDK_REF" "$SDK_TAG" "$PAYLOAD_AOT" "$VALIDATION" <<'PY'
+    python3 - "$BUILDID" "$PAYLOAD_SKIP" "$PAYLOAD_UPLOAD" "$PAYLOAD_SDK_REF" "$SDK_TAG" "$PAYLOAD_AOT" "$VALIDATION" "$WORKFLOW_REF" <<'PY'
 import json, sys
-buildid, skip_sdk, upload, sdk_ref, sdk_tag, aot, validation = sys.argv[1:8]
+buildid, skip_sdk, upload, sdk_ref, sdk_tag, aot, validation, workflow_ref = sys.argv[1:9]
 inputs = {
     "runtime_ref": "release/ohos-11.0.2",
     "aspnetcore_ref": "release/ohos-11.0.2",
@@ -115,7 +119,7 @@ inputs = {
 }
 if validation != "1":
     inputs["sdk_release_tag"] = sdk_tag
-print(json.dumps({"ref": "prep/11.0.2", "inputs": inputs}))
+print(json.dumps({"ref": workflow_ref, "inputs": inputs}))
 PY
 }
 
@@ -288,7 +292,7 @@ PY
     echo "Review and push before dispatching:"
     echo "  git -C $ROOT add eng/ohos-install/versions.env"
     echo "  git -C $ROOT commit -m 'versions: refresh the 11.0.2 bootstrap pins'"
-    echo "  git -C $ROOT push origin prep/11.0.2"
+    echo "  git -C $ROOT push origin $CANDIDATE_REF"
     echo
     echo "Still manual: refresh the host/ref pack versions and SHA pins"
     echo "(HOST_PACK_DNCENG_DOTNET11_VERSION, HOST_PACK_BRANCH_VERSION,"
@@ -305,7 +309,7 @@ if [ "$DISPATCH" = 1 ]; then
         echo "NOTE: upload_release=true uses the OHOS_RELEASE_TOKEN repository secret."
     fi
     [ -n "$TOKEN" ] || { echo "ERROR: --dispatch requires GH_TOKEN" >&2; exit 1; }
-    echo "dispatching ohos-full-build (buildid=$BUILDID sdk_ref=$PAYLOAD_SDK_REF skip_sdk=$SKIP_SDK upload_release=$UPLOAD_RELEASE aot_mirror=$PAYLOAD_AOT)"
+    echo "dispatching ohos-full-build (ref=$WORKFLOW_REF buildid=$BUILDID sdk_ref=$PAYLOAD_SDK_REF skip_sdk=$SKIP_SDK upload_release=$UPLOAD_RELEASE aot_mirror=$PAYLOAD_AOT)"
     code="$(curl -sS -o /tmp/release-11.0.2-dispatch.out -w '%{http_code}' -X POST \
         -H "Authorization: Bearer $TOKEN" \
         -H 'Accept: application/vnd.github+json' \
