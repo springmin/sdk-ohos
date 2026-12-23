@@ -206,6 +206,21 @@ rtver="$RT_VERSION"
 # A stale dotnet-aot library in the reused redist layout would be archived into
 # the SDK tarball even though this build does not produce one (see the helper).
 prune_stale_sdk_aot_libs
+# The bootstrap SDK installed under .dotnet/sdk/* can predate the fork RID
+# graph and reject openharmony-arm64 with NETSDK1083/NETSDK1203 when building
+# the SDK's own dotnet-aot project. Inject the repo's portable graph (and the
+# legacy RuntimeIdentifierGraph.json when present) into every installed SDK
+# under $SDK_REPO/.dotnet before build.sh; PublishAot stays off below because
+# the SDK redist has no OpenHarmony host ILCompiler.
+eng_pgraph="$SDK_REPO/eng/PortableRuntimeIdentifierGraph.openharmony.json"
+[ -f "$eng_pgraph" ] || die "no eng portable graph at $eng_pgraph"
+for sd in "$SDK_REPO"/.dotnet/sdk/*/; do
+  [ -d "$sd" ] || continue
+  cp -f "$eng_pgraph" "$sd/PortableRuntimeIdentifierGraph.json"
+  if [ -f "$sd/RuntimeIdentifierGraph.json" ]; then
+    cp -f "$eng_pgraph" "$sd/RuntimeIdentifierGraph.json"
+  fi
+done
 # override ONLY Host/Runtime package versions (Ref/ILLink/Crossgen2 keep the
 # darc-flowed official versions — see Directory.Build.props =='' guards)
 ./build.sh -os openharmony -arch "$ARCH" -c "$CONFIG" \
