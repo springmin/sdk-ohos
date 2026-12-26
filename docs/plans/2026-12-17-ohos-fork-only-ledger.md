@@ -212,6 +212,11 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   artifact `ohos-standard-full-build` id `17506727307` (175,131,860 B, digest
   `455621f8589d92cb0cb7a6bf1812d9e52acc76c6426fbb5ace4fd5d4c094fcfa`); r7/1.0.21 remains an
   immutable historical prerelease.
+- **2026-12-26:** r9/1.0.23 (Sdk 1.0.10, x64 resolvePayloadDir fix + rebuilt UI shell +
+  offline Internal.Assets package) published as
+  `springmin/ohos-workload@ci-openharmony-workload-12-r9` (bundle sha256
+  `3c29d3d0e7586805687e6d2e59c0ac00b54547261b2954ec431fc18e5a43052b`); workflow defaults
+  updated to 1.0.23/r9; r8/1.0.22 remains historical.
 - Completed since 2026-12-20: tzdata/TZDIR bundle (API26 device + API20/23/26 containers),
   CA/trust bundle (API26/API22 devices + containers), API26 sorted-chain X.509 opt-in
   (`shim-ohos-check` run `50787662331`), PlatformImage P1 + host tests CI run

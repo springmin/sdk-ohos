@@ -8,9 +8,11 @@ name: ohos-standard-full-build
 # Validated direct-archive configuration (2026-12-19): runtime feed run
 # 50489877861, workload bundle ci-openharmony-workload-12-r5, buildid 20261219.3;
 # produces SDK tarball SHA-256 a3c25061558d325aaafb9b270a69e32e9c222de4b493ed72969f2503e7a0f0af.
-# 2026-12-22: defaults refreshed to workload 1.0.22 / r8 (Sdk pack 1.0.9 with the API 22
-# host dlsym compatibility fix). The r7/1.0.21 run 50778582382 remains the prior validated
-# dispatch; rerun the standard full build with r8 after the pin update.
+# 2026-12-26: defaults refreshed to workload 1.0.23 / r9 (Sdk pack 1.0.10 with the x64
+# Index.ets resolvePayloadDir fix and rebuilt UI shell; bundle also carries the offline
+# Microsoft.AspNetCore.App.Internal.Assets 12.0.0-dev package). The r8/1.0.22 and r7/1.0.21
+# runs remain prior validated dispatches; rerun the standard full build with r9 after the pin
+# update.
 
 on:
   workflow_dispatch:
@@ -33,15 +35,15 @@ on:
       workload_version:
         description: "Pinned OpenHarmony workload bundle version"
         required: true
-        default: "1.0.22"
+        default: "1.0.23"
       workload_sha256:
         description: "Pinned OpenHarmony workload bundle SHA-256"
         required: true
-        default: "0aa27cf2b483ecc8ec508c5c1448ae809031046745ee0652b32fc4a5a7dd7221"
+        default: "3c29d3d0e7586805687e6d2e59c0ac00b54547261b2954ec431fc18e5a43052b"
       workload_tag:
         description: "Fork release tag hosting the workload bundle"
         required: true
-        default: "ci-openharmony-workload-12-r8"
+        default: "ci-openharmony-workload-12-r9"
 
 permissions:
   actions: read
