@@ -216,7 +216,12 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   offline Internal.Assets package) published as
   `springmin/ohos-workload@ci-openharmony-workload-12-r9` (bundle sha256
   `3c29d3d0e7586805687e6d2e59c0ac00b54547261b2954ec431fc18e5a43052b`); workflow defaults
-  updated to 1.0.23/r9; r8/1.0.22 remains historical.
+  updated to 1.0.23/r9; r8/1.0.22 remains historical. Standard full build rerun
+  `51898741668` completed **success** (12m42s, buildid `20261226.1`; SDK tarball SHA-256
+  `44effc452598e375f478d3ddcf7d70220b044b7c1c15445b16ae3c4a8478d07f`, 4,650 entries,
+  shared crypto shim 5,105,656 B OpenSSL 3.5.10; artifact `ohos-standard-full-build` id
+  `17893520637`, 175,125,923 B, digest
+  `6466d32541dbb48ee6fe7110c536e948dd3eb47220b6dabbe93d9e85ada5831d`).
 - Completed since 2026-12-20: tzdata/TZDIR bundle (API26 device + API20/23/26 containers),
   CA/trust bundle (API26/API22 devices + containers), API26 sorted-chain X.509 opt-in
   (`shim-ohos-check` run `50787662331`), PlatformImage P1 + host tests CI run
