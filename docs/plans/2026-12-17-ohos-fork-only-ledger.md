@@ -254,3 +254,37 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   `51189707052`, `50931201639`); queue empty, their `probe-real-build` jobs drained.
   Removed the invalid `schedule` trigger from `ohos-clean-machine-nativeaot.yml`
   (`097e3f27a5`) because all dispatch inputs are required and scheduled runs had none.
+
+## 2026-12-29 am11 replacement integration and 11.0.2 branch sync
+
+- Replaced the superseded target-OS-list direction with am11's replacement PRs:
+  `dotnet/arcade#17963` (`Crossgen2TargetOS` for source-only builds),
+  `dotnet/sdk#57753` (derive target OS from RID, drop the OS list and duplicate target),
+  and `dotnet/runtime#139965` (delete the runtime resolver copy). All three were adapted,
+  tested locally, and pushed. Old PR branches remain archived under `archive/...` names.
+- Pushed branch heads:
+  - `sdk-ohos feature/openharmony`: `a8b0a27ab8`, `777668ef53`, `7124dec36e`
+  - `sdk-ohos prep/11.0.102`: `e6bb7fba7f`, `90b8bb0e64`, `f628ef60b0`
+  - `sdk-ohos release/ohos-11.0.102`: `83f0f1c142`, `5011d36ff8`, plus cherry-picked
+    C-rehearsal fixes `3078fa18c2`, `fc98ba497f`, `d5ff29c272`, `6632793ddf`, and
+    `6ef19a9a83`
+  - `runtime-ohos feature/openharmony`: `06f4bdaa290`;
+    `feasibility/openharmony-x64-20261224`: `ca17d272ec6`;
+    `prep/11.0.2` = `release/ohos-11.0.2`: `6c0f48c5b1b`
+  - `arcade fix/nativeaot-openharmony-cross`: `1128eeb61`;
+    `prep/11.0` = `release/11.0`: `1d2636d5f`
+- Follow-up `dotnet/sdk#57753` head `4146a70f03` (2026-12-29) makes `linux-*` override
+  normalization apply to `Crossgen2TargetOS` as well; ported to main/prep/release as
+  `7124dec36e` / `f628ef60b0` / `6ef19a9a83`. `GivenAResolveReadyToRunCompilers` passes
+  **30/30** cases; real MSBuild target-chain checks cover `linux-musl -> linux` and other
+  derivations/overrides.
+- `sdk-ohos prep/11.0.102` and `release/ohos-11.0.102` now have identical file trees
+  (`git diff` empty); commit histories differ because release commits were cherry-picked.
+  Preserve history; do not force-push or rewrite either branch. No new `-ohos` tags or
+  release artifacts were created.
+- Upstream comments posted after user confirmation:
+  - `https://github.com/dotnet/arcade/pull/17963#issuecomment-8173135331`
+  - `https://github.com/dotnet/sdk/pull/57753#issuecomment-8173136094`
+  - `https://github.com/dotnet/runtime/pull/139965#issuecomment-8173136795`
+- Official .NET 11.0.2 runtime/aspnetcore packs remain expected 2027-01-12; physical
+  API20/23 device gate remains open (2026-12-29 `hdc` inventory has only API22/API26).
