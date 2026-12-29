@@ -18,14 +18,22 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
         [DataRow("linux-bionic-arm64", "linux", "arm64")]
         [DataRow("android-arm64", "android", "arm64")]
         [DataRow("openharmony-arm64", "openharmony", "arm64")]
+        [DataRow("openharmony-x64", "openharmony", "x64")]
+        [DataRow("osx-x64", "osx", "x64")]
         [DataRow("osx-arm64", "osx", "arm64")]
         [DataRow("maccatalyst-arm64", "maccatalyst", "arm64")]
         [DataRow("ios-arm64", "ios", "arm64")]
         [DataRow("iossimulator-x64", "iossimulator", "x64")]
+        [DataRow("iossimulator-arm64", "iossimulator", "arm64")]
         [DataRow("tvos-arm64", "tvos", "arm64")]
         [DataRow("tvossimulator-arm64", "tvossimulator", "arm64")]
         [DataRow("freebsd-x64", "freebsd", "x64")]
+        [DataRow("openbsd-x64", "openbsd", "x64")]
         [DataRow("illumos-x64", "illumos", "x64")]
+        [DataRow("solaris-x64", "solaris", "x64")]
+        [DataRow("haiku-x64", "haiku", "x64")]
+        [DataRow("browser-wasm", "browser", "wasm")]
+        [DataRow("wasi-wasm", "wasi", "wasm")]
         public void It_derives_the_target_os_from_a_portable_rid(string runtimeIdentifier, string expectedOS, string expectedArchitecture)
         {
             ITaskItem crossgen2Tool = ResolveCrossgen2(runtimeIdentifier, sdkRuntimeIdentifier: "linux-x64", sdkPortableRuntimeIdentifier: "linux-x64");
