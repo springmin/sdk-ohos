@@ -24,6 +24,13 @@ namespace Microsoft.NET.Build.Tasks
         public string RuntimeGraphPath { get; set; }
         [Required]
         public string NETCoreSdkRuntimeIdentifier { get; set; }
+        public string NETCoreSdkPortableRuntimeIdentifier { get; set; }
+
+        /// <summary>
+        /// Overrides the target OS that is otherwise derived from the runtime identifier of the runtime pack.
+        /// Needed when targeting a non-portable runtime identifier other than the one of the SDK.
+        /// </summary>
+        public string Crossgen2TargetOS { get; set; }
 
         [Output]
         public ITaskItem CrossgenTool { get; set; }
@@ -203,47 +210,37 @@ namespace Microsoft.NET.Build.Tasks
             return true;
         }
 
+        // Keep the RID handling equivalent to Microsoft.DotNet.ILCompiler.SingleEntry.targets in dotnet/runtime.
         private bool GetCrossgen2TargetOS(out string targetOS)
         {
-            targetOS = null;
+            targetOS = Crossgen2TargetOS;
 
-            // Determine targetOS based on target rid.
-            // Use the runtime graph to support non-portable target rids.
-            // Use the full target rid instead of just the target OS as the runtime graph
-            // may only have the full target rid and not an OS-only rid for non-portable target rids
-            // added by our source-build partners.
-            var runtimeGraph = new RuntimeGraphCache(this).GetRuntimeGraph(RuntimeGraphPath);
-            string portablePlatform = NuGetUtils.GetBestMatchingRid(
-                    runtimeGraph,
-                    _targetRuntimeIdentifier,
-                    ["linux", "android", "osx", "win", "ios", "iossimulator", "tvos", "tvossimulator", "maccatalyst", "freebsd", "openbsd", "illumos", "solaris", "haiku", "browser", "wasi", "openharmony"],
-                    out _);
-
-            targetOS = portablePlatform switch
+            if (string.IsNullOrEmpty(targetOS))
             {
-                "linux" => "linux",
-                // The openharmony RID is standalone in the RID graph; map it to the linux token
-                // that crossgen2/ILC accept.
-                "openharmony" => "linux",
-                "android" => "android",
-                "osx" => "osx",
-                "win" => "windows",
-                "ios" => "ios",
-                "iossimulator" => "iossimulator",
-                "tvos" => "tvos",
-                "tvossimulator" => "tvossimulator",
-                "maccatalyst" => "maccatalyst",
-                "freebsd" => "freebsd",
-                "openbsd" => "openbsd",
-                "illumos" => "illumos",
-                "solaris" => "solaris",
-                "haiku" => "haiku",
-                "browser" => "browser",
-                "wasi" => "wasi",
-                _ => null
-            };
+                // The OS part of a non-portable RID is not a valid target OS. Use the portable RID of the SDK instead.
+                bool targetsNonPortableSdkRid = _targetRuntimeIdentifier == NETCoreSdkRuntimeIdentifier &&
+                    !string.IsNullOrEmpty(NETCoreSdkPortableRuntimeIdentifier);
+                string runtimeIdentifier = targetsNonPortableSdkRid ? NETCoreSdkPortableRuntimeIdentifier : _targetRuntimeIdentifier;
 
-            return targetOS != null;
+                if (!ExtractTargetPlatformAndArchitecture(runtimeIdentifier, out targetOS, out _))
+                {
+                    return false;
+                }
+
+                // Treat linux-musl, linux-bionic etc. as linux.
+                if (targetOS.StartsWith("linux-", StringComparison.Ordinal))
+                {
+                    targetOS = "linux";
+                }
+            }
+
+            // Older versions of crossgen2 do not recognize `win` as a valid OS name.
+            if (targetOS.StartsWith("win", StringComparison.Ordinal))
+            {
+                targetOS = "windows";
+            }
+
+            return true;
         }
 
         private ITaskItem GetNETCoreAppRuntimePack()
