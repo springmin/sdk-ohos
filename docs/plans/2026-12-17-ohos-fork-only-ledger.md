@@ -292,3 +292,10 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   ValidOS") and left open for review (`#issuecomment-8173848829`).
 - Official .NET 11.0.2 runtime/aspnetcore packs remain expected 2027-01-12; physical
   API20/23 device gate remains open (2026-12-29 `hdc` inventory has only API22/API26).
+- 2026-12-29 later upstream follow-up: `dotnet/arcade#17963` merged (`4196914442d7` by
+  `jkotas`); local arcade branches already equivalent. `dotnet/sdk#57753` head
+  `142aace30430` uses exact `targetOS == "win"` normalization; ported to sdk feature
+  `18efeb2517`, prep `4352e9d95d`, release `32491c991a` (30/30 tests on feature/release;
+  prep/release trees identical). Copilot review recommends human approval; CI shows 3
+  known failures (`Build Insights`, `dotnet-sdk-public-ci`, Helix Build Monitor). Recent
+  ohos-workload/runtime/sdk CI runs for OCSP/public-network/docs commits are green.
