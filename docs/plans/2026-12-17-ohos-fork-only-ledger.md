@@ -286,5 +286,9 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   - `https://github.com/dotnet/arcade/pull/17963#issuecomment-8173135331`
   - `https://github.com/dotnet/sdk/pull/57753#issuecomment-8173136094`
   - `https://github.com/dotnet/runtime/pull/139965#issuecomment-8173136795`
+- PR cleanup per review (2026-12-29): `dotnet/sdk#57618` closed as superseded by
+  `dotnet/sdk#57753` (`#issuecomment-8173849505`); `dotnet/runtime#139424` trimmed to only
+  the `ValidOS` update (head `186acef41a8`, retitled "Add openharmony to Crossgen2Tasks
+  ValidOS") and left open for review (`#issuecomment-8173848829`).
 - Official .NET 11.0.2 runtime/aspnetcore packs remain expected 2027-01-12; physical
   API20/23 device gate remains open (2026-12-29 `hdc` inventory has only API22/API26).
