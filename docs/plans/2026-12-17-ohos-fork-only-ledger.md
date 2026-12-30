@@ -318,3 +318,9 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   workload pack `ridgraph/` mirrors, and the `stock-crossgen2` overlay/switch until in-tree
   R2R/Crossgen2 defaulting is validated on API 26 / API 22 / containers (R2R header,
   startup/perf, regression). No force-push/rebase/rewrite was performed.
+- L7 validation run `52768555845` (`ohos-full-build`, ref `release/ohos-11.0.102`,
+  `runtime_ref=release/ohos-11.0.2`, `aspnetcore_ref=release/ohos-11.0.2`, `in_tree_r2r=true`,
+  `upload_release=false`) failed at preflight: `Microsoft.NETCore.App 11.0.2 is not installed;
+  ... expected before the official 11.0.2 .NET release`. Wait for official 11.0.2 packs
+  (expected 2027-01-12), update bootstrap/host-pack pins, then re-dispatch. No overlay/RID
+  graph deletion was performed.
