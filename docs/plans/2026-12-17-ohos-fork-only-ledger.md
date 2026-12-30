@@ -296,6 +296,25 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   `jkotas`); local arcade branches already equivalent. `dotnet/sdk#57753` head
   `142aace30430` uses exact `targetOS == "win"` normalization; ported to sdk feature
   `18efeb2517`, prep `4352e9d95d`, release `32491c991a` (30/30 tests on feature/release;
-  prep/release trees identical). Copilot review recommends human approval; CI shows 3
-  known failures (`Build Insights`, `dotnet-sdk-public-ci`, Helix Build Monitor). Recent
-  ohos-workload/runtime/sdk CI runs for OCSP/public-network/docs commits are green.
+  prep/release trees identical). Recent ohos-workload/runtime/sdk CI runs for
+  OCSP/public-network/docs commits are green.
+
+## 2026-12-30 upstream merge confirmation and L7 gate
+
+- `dotnet/sdk#57753` **MERGED** 2026-12-30T01:13:18Z at
+  `233f8204131275d789a424784d967962baaf1fea` (derive crossgen2 target OS from RID without
+  an OS-list; test coverage 30/30 recorded). Fork `feature/openharmony`
+  (`a8b0a27ab8`/`7124dec36e`/`18efeb2517`), `prep/11.0.102`
+  (`e6bb7fba7f`/`f628ef60b0`/`4352e9d95d`), and `release/ohos-11.0.102`
+  (`83f0f1c142`/`5011d36ff8`/`32491c991a`) already carry equivalent adapted changes.
+  `dotnet/sdk#57618` is closed as superseded; no port needed.
+- `dotnet/arcade#17963` **MERGED** 2026-12-29T03:50:12Z at
+  `4196914442d7e31825ac24408f100a0af201b2a5`; local arcade branches are equivalent.
+  `dotnet/arcade#17948` is merged and `scripts/check-arcade-removal-rollout.sh` remains
+  11 PASS / 0 FAIL.
+- `dotnet/runtime#139424` (`473acbb20b52`) and `#139965` merged; runtime fork branches now
+  carry both the `ValidOS` OpenHarmony entry and the `ResolveReadyToRunCompilers` removal.
+- L7 cleanup remains gated: keep `eng/PortableRuntimeIdentifierGraph.openharmony.json`, the
+  workload pack `ridgraph/` mirrors, and the `stock-crossgen2` overlay/switch until in-tree
+  R2R/Crossgen2 defaulting is validated on API 26 / API 22 / containers (R2R header,
+  startup/perf, regression). No force-push/rebase/rewrite was performed.
