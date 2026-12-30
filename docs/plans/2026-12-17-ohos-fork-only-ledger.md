@@ -324,3 +324,13 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   ... expected before the official 11.0.2 .NET release`. Wait for official 11.0.2 packs
   (expected 2027-01-12), update bootstrap/host-pack pins, then re-dispatch. No overlay/RID
   graph deletion was performed.
+- L7 reference validation run `52852790072` on temporary `test/l7-intree-r2r-20261230`
+  branches (`runtime_ref` = release/ohos-11.0.1 + `#139424`/`#139965`; `sdk_ref` =
+  release/ohos-11.0.101-r8 + `#57753`; `aspnetcore_ref=release/ohos-11.0.1`;
+  `buildid=20261113.1`; `in_tree_r2r=true`) completed **success** with `sdk-artifact: PASS`
+  and artifact id `18286014131` (466,835,068 B), but the runtime framework stayed PureIL:
+  `framework R2R: total=312 compiled=132 failed=180` (all 180 runtime refs non-R2R) and the
+  runtime pack nupkg is 31,119,553 B vs 39,940,025 B overlay baseline (tarball 17,503,042 B
+  vs 35,244,169 B). In-tree R2R defaulting is **not validated**; keep RID graph mirrors and
+  stock-crossgen2 overlay/switch, and investigate runtime sfxproj in-tree R2R packaging plus
+  the `crossgen-framework.py` refs-vs-libdir loop before cleanup.
