@@ -95,12 +95,14 @@ def main() -> int:
             for f in sorted(os.listdir(refdir)) if f.endswith(".dll")]
     skip = {s.strip() for s in args.skip.split(",") if s.strip()}
     only = {s.strip() for s in args.only.split(",") if s.strip()}
+    lib_files = [os.path.join(args.libdir, f)
+                 for f in sorted(os.listdir(args.libdir)) if f.endswith(".dll")]
     targets = []
-    for r in refs:
-        name = os.path.basename(r)
+    for lib_file in lib_files:
+        name = os.path.basename(lib_file)
         if name in skip or (only and name not in only):
             continue
-        if is_r2r(r):
+        if is_r2r(lib_file):
             print(f"skip (already R2R): {name}", flush=True)
             continue
         targets.append(name)
