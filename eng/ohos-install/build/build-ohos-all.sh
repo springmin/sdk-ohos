@@ -1372,6 +1372,7 @@ for x in glob.glob(dirp+'/*.nuspec'): shutil.copy(x, dirp+'/$HOSTPACK_ID.nuspec'
   ./build.sh -os openharmony -arch "$ARCH" --cross -c "$CONFIG" -lc "$CONFIG" -rc "$CONFIG" \
     /p:UseBootstrapLayout=true /p:ApiCompatValidateAssemblies=false \
     -subset clr.aot+packs \
+    $IN_TREE_R2R_PACK_ARGS \
     /p:RuntimeIdentifierGraphPath="$rsp" /p:IncludeSymbols=false \
     /p:PreReleaseVersionLabel="$LABEL" /p:PreReleaseVersion="$PRE" /p:StabilizePackageVersion=true /p:DotNetFinalVersionKind=release /p:OfficialBuildId="$BUILDID" \
     2>&1 | tee -a "$LOG" || die "runtime build (clr.aot+packs / ILCompiler) failed"
