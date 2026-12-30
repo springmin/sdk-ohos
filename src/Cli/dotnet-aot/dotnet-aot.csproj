@@ -127,10 +127,4 @@
     <Touch Files="$(NativeImportLibrary)" AlwaysCreate="false" />
   </Target>
 
-  <ItemGroup>
-    <!-- Downstream: OpenHarmony is not in the analyzer's known-platform list yet, but the
-         shared CLI defaults call OperatingSystem.IsOSPlatform("openharmony"). -->
-    <SupportedPlatform Include="openharmony" />
-  </ItemGroup>
-
 </Project>
