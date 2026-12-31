@@ -135,3 +135,19 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   check and `verify-sdk-artifact.sh` gate passed (`sdk-artifact: PASS`); artifact
   `ohos-build-openharmony-arm64-50229413714` (528,358,256 bytes, SHA-256
   `841f64e6393e7282f58154b974b7e1494a2284cac6449f05ceea4d3f788faf54`) was uploaded.
+
+- 11.0.2 API 22 host dlsym backport (2026-12-31): `ohos-workload`
+  `prep/11.0.102` now carries the cherry-picked host fix `de51784` plus the
+  fail-closed bundle guard `c41784d`: `host_napi.cpp` resolves
+  `OH_ArkUI_NativeModule_GetNativeAccessibilityProvider` with dlsym, the host
+  policy denies direct imports, and the bundle workflow seeds the rebuilt host
+  from pinned `sdk-ohos` release `workload-host-11.0.2`
+  (`openharmony-host-11.0.2-arm64.tar.gz` sha256
+  `55f525cf86a41cfcc68aa362526004376f90942ed6c1fc7c58ed5960cd07e751`;
+  host binary sha256
+  `9680fd0d0e6d3da143e325b36d36bc2164a3134ddff39acf63a9cb71cfc54ffe`).
+  Rebuilt host + 11.0.2 shell abc verified on API 22 (`DEL-AL20`, `canvas
+  presented`, PID alive). Bundle 1.0.8 has not been rebuilt; `prep/11.0.102`
+  still pins the existing 1.0.8 digest and must refresh it from the rebuilt
+  bundle after official 11.0.2 runtime/aspnetcore packs publish. Frozen
+  `release/ohos-11.0.102` untouched by this backport.
