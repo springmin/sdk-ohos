@@ -151,3 +151,22 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   still pins the existing 1.0.8 digest and must refresh it from the rebuilt
   bundle after official 11.0.2 runtime/aspnetcore packs publish. Frozen
   `release/ohos-11.0.102` untouched by this backport.
+
+## 2026-12-31 cloud API 20/23 physical-device validation
+
+- The release gate accepts a cloud physical device with AGC Cloud Debug logs/screenshots and
+  signed HAP SHA-256 hashes as physical-device validation. The 2026-12-31 cloud run on API 20/23
+  physical devices with registered `mauidemo.dotnet.springmin.com` debug-signed HAPs passed
+  HostApp AOT product smoke+benchmark, ICU 72.1/74.2 (`cultures=819`/`860`), TZDIR
+  (`Europe/Berlin`, 419 zones), trust/TLS `app`/`both` (API 23 `both` uses the system CA dir and
+  public HTTPS returned 200; API 20 has no app-visible system CA dir and degrades to app CA), and
+  L7 baseline vs in-tree R2R (181/246 vs 101/246; startup medians 451.0→459.5 ms +1.9% API 20
+  and 501.0→506.5 ms +1.1% API 23, within the 5% bound). See runtime-ohos
+  `docs/plans/2026-12-31-ohos-api20-api23-device-results.md`; archive
+  `runtime-ohos/artifacts/evidence/cloud-api20-api23-20261231/cloud-api20-api23-evidence-20261231.tar.gz`
+  (SHA-256 `c87414bab10c5175b350e8faaddea6c526ba2e1ef7048d1dee49d8fcbf55591d`).
+- This closes the core physical API 20/23 gate for the current lines; official 11.0.2
+  runtime/aspnetcore packs remain awaited (official tags `v11.0.2`/`v11.0.102` returned 404 on
+  2026-12-31; expected 2027-01-12). `prep/11.0.102` still pins workload 1.0.8 digest
+  `cdc3a7f5...` and must refresh from the rebuilt bundle after official packs publish. No source
+  changes, frozen release branch changes or new tags were made in this pass.
