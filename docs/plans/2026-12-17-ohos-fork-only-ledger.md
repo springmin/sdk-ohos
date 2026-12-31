@@ -334,3 +334,13 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   vs 35,244,169 B). In-tree R2R defaulting is **not validated**; keep RID graph mirrors and
   stock-crossgen2 overlay/switch, and investigate runtime sfxproj in-tree R2R packaging plus
   the `crossgen-framework.py` refs-vs-libdir loop before cleanup.
+- L7 fixes (2026-12-31): `88c5e3bb51` on `feature/openharmony` (and `3cec361c99` on the
+  temporary validation branch) pass `IN_TREE_R2R_PACK_ARGS` to the second `clr.aot+packs`
+  build and make `crossgen-framework.py` iterate `--libdir` for compile targets. Revalidation
+  run `52863614749` completed **success** (artifact id `18290096302`, 567,139,639 B;
+  `sdk-artifact: PASS`, `framework R2R: compiled=132 failed=0 total=132`). Runtime pack
+  nupkg is now `43,823,508 B` (vs `31,119,553 B` PureIL / `39,940,025 B` overlay baseline)
+  and runtime tarball `35,181,486 B` (vs `17,503,042 B` / `35,244,169 B`), confirming
+  in-tree framework R2R without the out-of-tree overlay. API26/API22/container R2R header,
+  startup/perf/regression validation remains the cleanup gate; keep RID graph mirrors and
+  stock-crossgen2 until then.
