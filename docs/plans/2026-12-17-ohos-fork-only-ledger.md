@@ -344,3 +344,21 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   in-tree framework R2R without the out-of-tree overlay. API26/API22/container R2R header,
   startup/perf/regression validation remains the cleanup gate; keep RID graph mirrors and
   stock-crossgen2 until then.
+- L7 validation evidence (2026-12-31, artifact `18290096302` / run `52863614749`):
+  static header check found **101/181** runtime R2R images (CoreLib + 100 implementation
+  assemblies; 80 non-R2R entries are 706,048 B type-forwarding facades; R2R payload
+  71,543,296 B vs 72,284,672 B in installed GA 181/181 overlay pack), SDK/runtime tarballs
+  matching pack, ASP.NET Core **132/132** in pack and tarball. API26 HAD-W32 (`StartupProbe`
+  JIT `hello-maui-app`, stock 11.0 workload Sdk 1.0.4): baseline overlay vs in-tree managed
+  Main→present median 443 vs 447 ms (+0.9%), AMS→present 1424 vs 1441 ms (+1.2%); `canvas
+  presented`, no crash. API22 DEL-AL20 (Sdk 1.0.9 API22-compatible host/UI shell +
+  `InvariantGlobalization=true` harness on both sides because 11.0 Sdk 1.0.4 host has direct
+  `OH_ArkUI_NativeModule_GetNativeAccessibilityProvider` import and lacks app-local ICU
+  staging): median Main→present 393.5 vs 394.5 ms (+0.25%), AMS→present 1856 vs 1831 ms
+  (-1.3%); `canvas presented`, no crash (API22 band compat only; physical API20/23 still
+  the release gate). QEMU TCG + Podman DockerHarmony API20/23/26 containers: in-tree full
+  globalization/TZ smoke passed (`cultures=819` ICU72 API20, `860` ICU74 API23/26; TZ Europe/Berlin
+  rc=0); controlled startup (same new muxer/hostfxr, 12 alternating runs, ASLR off) baseline
+  vs in-tree medians 1310/1230 ms (-6.1%), 1050/1090 ms (+3.8%), 1020/1035 ms (+1.5%) —
+  all within 5% regression bound. Keep RID graph mirrors/stock-crossgen2 until formal 11.0.2
+  revalidation after official packs (expected 2027-01-12); cleanup not yet performed.
