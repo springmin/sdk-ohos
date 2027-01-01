@@ -15,16 +15,15 @@
 #    cross legs (linux-musl-arm64 etc.); -os openharmony + --cross carry the OpenHarmony sysroot.
 #  - ILCompiler packs via clr.aot+packs + explicit NativeAOT.sfxproj == fork plan C.7
 #    (DotNetBuildAllRuntimePacks=true would also trigger Mono cross-AOT).
-#  - ReadyToRun: the OFFICIAL NuGet crossgen2 compiles the CoreLib and, since
-#    2026-09-13, the whole framework (OHOS_FRAMEWORK_R2R=1) with an overlay into
-#    the runtime pack + layout + runtime tarball (so the SDK redist's shared
-#    framework is R2R too); device-side self-contained + PublishReadyToRun
+#  - ReadyToRun: the runtime build R2Rs CoreLib (crossgen-corelib.proj) and the
+#    shared framework (CoreCLR.sfxproj) in-tree with its in-build host
+#    crossgen2, and aspnetcore builds its own R2R images (PublishReadyToRun is
+#    the upstream default). Device-side self-contained + PublishReadyToRun
 #    publishes then only compile app assemblies (the SDK skips already-R2R
-#    framework dlls). OpenHarmony-only (fork crossgen2_inbuild hangs; no PGO
-#    data). Intentional deviation.
-#  - aspnetcore: os-name=openharmony passes through (no whitelist); PublishReadyToRun=false
-#    + NativeAotSupported=false are OpenHarmony kill switches; PublicBaseURL local server
-#    stands in for ci.dot.net feeds. Version overrides replace darc pins.
+#    framework dlls). PGO mibc is seeded from the reference runtime pack.
+#  - aspnetcore: os-name=openharmony passes through (no whitelist);
+#    NativeAotSupported=false is the OpenHarmony kill switch; PublicBaseURL
+#    local server stands in for ci.dot.net feeds. Version overrides replace darc pins.
 #  - sdk: no -pack (SDK assemblies stay IL; official R2Rs them) and
 #    IncludeAspNetCoreRuntime=false (ASP.NET Core ships in the separate
 #    aspnetcore-ohos release) are intentional deviations — full-support =true
@@ -43,8 +42,8 @@
 #                        [--stage-only 1|3]        # run only one stage (1=runtime …)
 #   sh build-ohos-all.sh --fetch-verified <url> <dest> [sha256]   # CI helper: verify+download, exit
 #
-# Verification (C6): the stock crossgen2, reference runtime pack and host
-# runtime packs are sha256-verified before use. Digests come from explicit pins
+# Verification (C6): the reference runtime pack and host runtime packs are
+# sha256-verified before use. Digests come from explicit pins
 # (versions.env, HOST_PACK_SHA256) or the same release (SHA256SUMS / <url>.sha256
 # / GitHub release-asset digest). Unverifiable downloads are refused unless
 # ALLOW_UNVERIFIED=1 (insecure).
@@ -60,7 +59,7 @@
 #                                      checkouts runtime-ohos / aspnetcore-ohos)
 #   OPENSSL_DIR ICU_DIR                (cross-compiled OpenSSL + ICU for the target)
 #
-# Version pins (product versions, crossgen2, digests, TFM, asset port) live in
+# Version pins (product versions, digests, TFM, asset port) live in
 # ../versions.env; exported environment values win over its defaults.
 #
 # Version flow (keep the three repos on ONE version so feeds resolve):
@@ -91,15 +90,14 @@ BUILDID="${BUILDID:-$DEFAULT_BUILDID}"
 # public 11.0.x servicing transport is API-compatible with the GA source and
 # is used as the build-time shared-framework transport.
 ASPCORE_TRANSPORT_VERSION="${ASPCORE_TRANSPORT_VERSION:-11.0.1-servicing.26559.106}"
-RIDGRAPH_SDKVER="${RIDGRAPH_SDKVER:-$RIDGRAPH_SDK_VERSION}"  # bootstrap SDK whose RID graph carries openharmony
 # Defaults: this sdk checkout (SDK_REPO) and its sibling checkouts.
 SDK_REPO="${SDK_REPO:-$(cd "$SCRIPT_DIR/../../.." && pwd)}"
 _SIBLING_DIR="$(dirname "$SDK_REPO")"
 RUNTIME_REPO="${RUNTIME_REPO:-$_SIBLING_DIR/runtime-ohos}"
 ASCORE_REPO="${ASCORE_REPO:-$_SIBLING_DIR/aspnetcore-ohos}"
 unset _SIBLING_DIR
-# Runtime work dir (feed/assets/log/selfsign/stock tools). Defaults to a
-# .work dir under this build/ folder (git-ignored) so a fresh clone can run.
+# Runtime work dir (feed/assets/log/selfsign/tools). Defaults to a .work dir
+# under this build/ folder (git-ignored) so a fresh clone can run.
 WORK="${WORK:-$(dirname "$SCRIPT_DIR")/.work}"
 FEED="$WORK/feed"              # local NuGet directory feed
 # Pre-seeded host linux-x64 packs. Everything inside becomes build input, so the
@@ -111,17 +109,6 @@ LOG="$WORK/build.log"
 OHOS_NDK_HOME="${OHOS_NDK_HOME:-}"
 OPENSSL_DIR="${OPENSSL_DIR:-/tmp/openssl-ohos/install}"
 ICU_DIR="${ICU_DIR:-/tmp/icu-ohos-install}"
-# Official crossgen2 used to produce the ReadyToRun CoreLib image. Our fork-built
-# crossgen2_inbuild (self-contained, embedded host) hangs at startup on its own
-# EventSource/AdvSimd path (see runtime docs/plans round-13); the OFFICIAL NuGet
-# crossgen2 compiles the openharmony CoreLib R2R fine (18.9MB, PGO). Matches how the
-# official CI's crossgen2 runs against the previously-published host runtime.
-STOCK_CROSSGEN2_DIR="$WORK/stock-crossgen2/$STOCK_CROSSGEN2_VERSION"
-# sha256 pins for the stock crossgen2 builds in use (see versions.env; the
-# dnceng flat2 feed serves immutable package versions). The download is refused
-# when the selected version has no pin — add one (or export STOCK_CROSSGEN2_SHA256)
-# when the version changes.
-STOCK_CROSSGEN2_SHA256="${STOCK_CROSSGEN2_SHA256:-$(stock_crossgen2_sha256 "$STOCK_CROSSGEN2_VERSION")}"
 # Reference runtime pack: metadata + PGO mibc source (the ohos-arm64 R2R-PGO
 # build pinned in versions.env). Downloaded on demand, sha256-pinned; a manually
 # placed $SCRIPT_DIR/third-party/<asset> still takes precedence.
@@ -132,19 +119,12 @@ REFERENCE_RUNTIME_PACK_URL="${REFERENCE_RUNTIME_PACK_URL:-https://github.com/${G
 # historical fallback (new releases never publish -ohos assets).
 REFERENCE_RUNTIME_PACK_URL_LEGACY="${REFERENCE_RUNTIME_PACK_URL_LEGACY:-https://github.com/${GH_USER}/runtime-ohos/releases/download/v${REFERENCE_RUNTIME_PACK_VERSION}-ohos/${REFERENCE_RUNTIME_PACK_ASSET}}"
 REFERENCE_RUNTIME_PACK=""
-# Framework-wide R2R overlay (mac model): 1 = compile all PureIL framework
-# assemblies at pack build and overlay them (device SCD+R2R becomes app-only).
-OHOS_FRAMEWORK_R2R="${OHOS_FRAMEWORK_R2R:-1}"
-# In-tree R2R A/B (Level A): 1 = the CoreCLR.sfxproj R2Rs the framework with the
-# in-build crossgen2 (gated by the OpenHarmonyInTreeR2R property in the sfxproj)
-# and the out-of-tree runtime framework overlay is skipped. The PGO mibc must be
-# seeded before the packs build. Default 0 keeps the shipped overlay path.
-OHOS_IN_TREE_R2R="${OHOS_IN_TREE_R2R:-0}"
-IN_TREE_R2R_PACK_ARGS=""
-if [ "$OHOS_IN_TREE_R2R" = "1" ]; then
-  IN_TREE_R2R_PACK_ARGS="/p:OpenHarmonyInTreeR2R=true /p:EnableNgenOptimization=true /p:Crossgen2InBuildDir=$STOCK_CROSSGEN2_DIR/tools/"
-fi
-R2R_JOBS="${R2R_JOBS:-4}"
+# In-tree ReadyToRun is always enabled: crossgen-corelib.proj and CoreCLR.sfxproj
+# use the runtime build's in-build host crossgen2, and aspnetcore uses its own
+# PublishReadyToRun pipeline. No stock/out-of-tree overlay is used. The
+# OpenHarmonyInTreeR2R property is kept for older runtime branches that still
+# carry the fork gate; cleaned runtime branches ignore it.
+R2R_PACK_ARGS="/p:OpenHarmonyInTreeR2R=true /p:EnableNgenOptimization=true"
 
 RUN_RUNTIME=1; RUN_ASCORE=1; RUN_SDK=1
 STAGE_ONLY=""
@@ -176,6 +156,71 @@ warn_echo() { printf '%s\n' "$*" >&2; }
 
 mkdir -p "$FEED" "$ASSETS" "$WORK"
 : > "$LOG"
+
+# Return the installed bootstrap SDK's portable RID graph when it contains the
+# target RID. Upstream Microsoft.NETCore.Platforms now ships the openharmony
+# entries; the fork mirror/injection was removed in the L7 cleanup. Fail closed
+# instead of silently building with a stale graph.
+portable_rid_graph_for_repo() { # <repo> <label>
+  local repo="$1" label="$2" expected="$RID"
+  local ver="" graph="" candidates=""
+  if [ -f "$repo/global.json" ]; then
+    ver=$(python3 -c "import json;print(json.load(open('$repo/global.json'))['sdk']['version'])" 2>/dev/null || true)
+    [ -n "$ver" ] && candidates="$candidates $repo/.dotnet/sdk/$ver/PortableRuntimeIdentifierGraph.json"
+  fi
+  if [ -n "${BOOTSTRAP_SDK_VERSION:-}" ]; then
+    candidates="$candidates $repo/.dotnet/sdk/$BOOTSTRAP_SDK_VERSION/PortableRuntimeIdentifierGraph.json"
+  fi
+  for graph in $(ls -d "$repo"/.dotnet/sdk/*/ 2>/dev/null | sort -Vr); do
+    candidates="$candidates ${graph%/}/PortableRuntimeIdentifierGraph.json"
+  done
+  for graph in $candidates; do
+    [ -s "$graph" ] || continue
+    if python3 - "$graph" "$expected" <<'PY'
+import json, sys
+try:
+    data = json.load(open(sys.argv[1], encoding="utf-8"))
+except Exception:
+    sys.exit(1)
+sys.exit(0 if sys.argv[2] in data.get("runtimes", {}) else 1)
+PY
+    then
+      printf '%s\n' "$graph"
+      return 0
+    fi
+  done
+  echo "no bootstrap SDK PortableRuntimeIdentifierGraph.json under $repo/.dotnet/sdk carries $expected ($label bootstrap)" >&2
+  return 1
+}
+
+# Fail-closed R2R header check for the in-tree CoreLib image.
+is_r2r_pe() {
+  python3 - "$1" <<'PY'
+import struct, sys
+try:
+    with open(sys.argv[1], "rb") as f:
+        d = f.read()
+    e = struct.unpack_from("<I", d, 0x3C)[0]
+    if d[e:e+4] != b"PE\0\0":
+        sys.exit(1)
+    nsec = struct.unpack_from("<H", d, e + 6)[0]
+    optsize = struct.unpack_from("<H", d, e + 20)[0]
+    opt = e + 24
+    magic = struct.unpack_from("<H", d, opt)[0]
+    dd = opt + (112 if magic == 0x20B else 96)
+    cor_rva = struct.unpack_from("<I", d, dd + 14 * 8)[0]
+    sh = opt + optsize
+    for i in range(nsec):
+        base = sh + i * 40
+        vsize, va, rawsize, rawptr = struct.unpack_from("<IIII", d, base + 8)
+        if va <= cor_rva < va + max(vsize, rawsize):
+            cor_off = rawptr + (cor_rva - va)
+            sys.exit(0 if struct.unpack_from("<I", d, cor_off + 68)[0] else 1)
+except Exception:
+    sys.exit(1)
+sys.exit(1)
+PY
+}
 
 # ---- 0. environment checks --------------------------------------------------
 stage0() {
@@ -322,9 +367,9 @@ ingest_hostfeed() {
     id="$(basename "$(dirname "$(dirname "$nupkg")")")"
     ver="$(basename "$(dirname "$nupkg")")"
     case "$id" in
-      microsoft.netcore.app.runtime.linux-x64|microsoft.netcore.app.crossgen2.linux-x64) ;;
+      microsoft.netcore.app.runtime.linux-x64) ;;
       *) die "unexpected package in $HOSTFEED: $nupkg
-  only pinned linux-x64 host runtime/crossgen2 packs may be pre-seeded" ;;
+  only pinned linux-x64 host runtime packs may be pre-seeded" ;;
     esac
 
     want="$(hostfeed_digest "$id" "$ver" "$nupkg")"
@@ -418,46 +463,6 @@ resolve_reference_runtime_pack() {
   return 0
 }
 
-ensure_stock_crossgen2() {
-  # resolution order: repo-bundled -> NuGet cache -> dnceng public feed
-  # (this is an internal-dev build: NOT on nuget.org, which returns 404);
-  # downloads are sha256-pinned
-  local nupkg=""
-  local bundled="$SCRIPT_DIR/third-party/microsoft.netcore.app.crossgen2.linux-x64.$STOCK_CROSSGEN2_VERSION.nupkg"
-  [ -f "$bundled" ] && nupkg="$bundled"
-  if [ -z "$nupkg" ]; then
-    local cache="$HOME/.nuget/packages/microsoft.netcore.app.crossgen2.linux-x64/$STOCK_CROSSGEN2_VERSION"
-    [ -d "$cache" ] && nupkg=$(ls "$cache"/*.nupkg 2>/dev/null | grep -v symbols | head -1)
-  fi
-  if [ -z "$nupkg" ]; then
-    [ -n "$STOCK_CROSSGEN2_SHA256" ] \
-      || die "no sha256 pinned for stock crossgen2 $STOCK_CROSSGEN2_VERSION; set STOCK_CROSSGEN2_SHA256 or bundle the nupkg under $SCRIPT_DIR/third-party/"
-    nupkg="$HOME/.nuget/packages/microsoft.netcore.app.crossgen2.linux-x64/$STOCK_CROSSGEN2_VERSION/microsoft.netcore.app.crossgen2.linux-x64.$STOCK_CROSSGEN2_VERSION.nupkg"
-    fetch_verified \
-      "https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet12/nuget/v3/flat2/microsoft.netcore.app.crossgen2.linux-x64/$STOCK_CROSSGEN2_VERSION/microsoft.netcore.app.crossgen2.linux-x64.$STOCK_CROSSGEN2_VERSION.nupkg" \
-      "$nupkg" "$STOCK_CROSSGEN2_SHA256" "official crossgen2 $STOCK_CROSSGEN2_VERSION (dnceng dotnet12 feed)" \
-      || die "download official crossgen2 failed (place the nupkg at $SCRIPT_DIR/third-party/ to go offline)"
-  fi
-  # An existing extracted directory is not trusted: verify the source package
-  # against the pin, re-extract it and use the freshly extracted tool (the cache
-  # is replaced when it differs). Fail-closed when no pin is available.
-  verify_pinned_nupkg "$nupkg" "$STOCK_CROSSGEN2_SHA256" "stock crossgen2 $STOCK_CROSSGEN2_VERSION" \
-    || die "refusing unverified stock crossgen2 nupkg $nupkg (add the digest to versions.env stock_crossgen2_sha256())"
-  local fresh="$STOCK_CROSSGEN2_DIR.fresh.$$"
-  rm -rf "$fresh"
-  mkdir -p "$fresh"
-  python3 -c "import zipfile; zipfile.ZipFile('$nupkg').extractall('$fresh')" || { rm -rf "$fresh"; die "extract crossgen2 failed"; }
-  chmod +x "$fresh/tools/crossgen2" 2>/dev/null
-  if [ -x "$STOCK_CROSSGEN2_DIR/tools/crossgen2" ] && cmp -s "$fresh/tools/crossgen2" "$STOCK_CROSSGEN2_DIR/tools/crossgen2"; then
-    rm -rf "$fresh"
-    info "stock crossgen2 ready (sha256 verified): $STOCK_CROSSGEN2_DIR/tools/crossgen2 ($STOCK_CROSSGEN2_VERSION)"
-    return 0
-  fi
-  rm -rf "$STOCK_CROSSGEN2_DIR"
-  mv "$fresh" "$STOCK_CROSSGEN2_DIR"
-  info "stock crossgen2: $STOCK_CROSSGEN2_DIR/tools/crossgen2 ($STOCK_CROSSGEN2_VERSION)"
-}
-
 
 # ---- pre-package signing helpers (shared with stage 4 / pack-sdk.sh) --------
 # Signing (ensure_selfsign/sign_all) is shared with stage 4 via
@@ -486,7 +491,8 @@ ensure_runtimeinfo() {
 # referenced libs are already built at that point) and copy the facades into
 # the shared-framework layout, then retry the libs build once.
 compile_shims_into_layout() {
-  local rsp="$RUNTIME_REPO/.dotnet/sdk/$RIDGRAPH_SDKVER/RuntimeIdentifierGraph.json"
+  local rsp=""
+  rsp="$(portable_rid_graph_for_repo "$RUNTIME_REPO" runtime)" || return 1
   local layout="$RUNTIME_REPO/artifacts/bin/microsoft.netcore.app.runtime.$RID/$CONFIG/runtimes/$RID/lib/$TFM"
   mkdir -p "$layout"
   info "compiling shims (facade assemblies) and copying into the layout..."
@@ -565,7 +571,7 @@ seed_bootstrap_ref() {
   local packs="$RUNTIME_REPO/.dotnet/packs/Microsoft.NETCore.App.Ref"
   local p refver
   refver="$(bootstrap_ref_version)"
-  for p in ${refver:+"$packs/$refver"} "$packs/$REFERENCE_RUNTIME_PACK_VERSION" "$packs/$BOOTSTRAP_SDK_VERSION" "$packs/$RIDGRAPH_SDKVER" $(ls -d "$packs"/*/ 2>/dev/null); do
+  for p in ${refver:+"$packs/$refver"} "$packs/$REFERENCE_RUNTIME_PACK_VERSION" "$packs/$BOOTSTRAP_SDK_VERSION" $(ls -d "$packs"/*/ 2>/dev/null); do
     [ -d "$p/ref" ] && [ -f "$p/data/FrameworkList.xml" ] && { sdkref="$p"; break; }
   done
   [ -n "$sdkref" ] || die "no SDK Ref pack to seed bootstrap (looked under $packs)"
@@ -591,7 +597,11 @@ seed_bootstrap_ref() {
 prebuild_platform_ref() {
   local proj="$RUNTIME_REPO/src/libraries/System.Security.Cryptography/ref/System.Security.Cryptography.csproj"
   [ -f "$proj" ] || return 1
-  local rsp="$RUNTIME_REPO/.dotnet/sdk/$RIDGRAPH_SDKVER/RuntimeIdentifierGraph.json"
+  local rsp=""
+  rsp="$(portable_rid_graph_for_repo "$RUNTIME_REPO" runtime)" || {
+    warn_echo "WARN: no bootstrap SDK portable RID graph with $RID"
+    return 1
+  }
   info "pre-building the System.Security.Cryptography ref (rc2-only crypto types)"
   (cd "$RUNTIME_REPO" && ./.dotnet/dotnet build "$proj" -c "$CONFIG" \
     -p:TargetOS=openharmony -p:TargetArchitecture="$ARCH" -p:PortableOS=openharmony -p:UseBootstrapLayout=true \
@@ -642,32 +652,26 @@ refresh_bootstrap_ref_from_local() {
 }
 
 build_clr_libs_packs() {
-  # --- in-tree R2R preparation (A/B, OHOS_IN_TREE_R2R=1) ---------------------
+  # --- in-tree R2R preparation -----------------------------------------------
   # Seed the PGO mibc at $(CoreCLRArtifactsPath)StandardOptimizationData.mibc
   # BEFORE the packs build (eng/codeOptimization.targets reads it there when
-  # PublishReadyToRun+EnableNgenOptimization are set), and stage the stock
-  # linux-x64 crossgen2 for the CoreCLR.sfxproj's overridden
-  # ResolveReadyToRunCompilers (Crossgen2InBuildDir is overridden globally to
-  # point at it).
-  if [ "$OHOS_IN_TREE_R2R" = "1" ]; then
-    local clrbin_early="$RUNTIME_REPO/artifacts/bin/coreclr/openharmony.$ARCH.$CONFIG"
-    mkdir -p "$clrbin_early"
-    if [ ! -s "$clrbin_early/StandardOptimizationData.mibc" ] && resolve_reference_runtime_pack; then
-      (python3 -c "
+  # PublishReadyToRun+EnableNgenOptimization are set). Also stage it under the
+  # per-OS/arch mibc input directory consumed by crossgen-corelib.proj so the
+  # in-tree CoreLib R2R uses the same PGO profile.
+  local clrbin_early="$RUNTIME_REPO/artifacts/bin/coreclr/openharmony.$ARCH.$CONFIG"
+  mkdir -p "$clrbin_early"
+  if [ ! -s "$clrbin_early/StandardOptimizationData.mibc" ] && resolve_reference_runtime_pack; then
+    (python3 -c "
 import zipfile
 z = zipfile.ZipFile('$REFERENCE_RUNTIME_PACK')
 open('$clrbin_early/StandardOptimizationData.mibc','wb').write(z.read('tools/StandardOptimizationData.mibc'))
 " && info "in-tree R2R: PGO mibc seeded before the packs build") || info "in-tree R2R: mibc seed failed - continuing without PGO"
-    fi
-    # The in-pass crossgen2_inbuild is published for the OHOS bootstrap layout
-    # (aarch64 apphost) under UseBootstrapLayout, so it cannot run on the x64
-    # build host (Exec format error, run 34787921027). Use the stock linux-x64
-    # crossgen2 for the in-tree pipeline and point the sfxproj's overridden
-    # ResolveReadyToRunCompilers at it via the Crossgen2InBuildDir global
-    # property. The in-build tool itself is probe-verified separately
-    # (sdk-ohos run 34784718506).
-    ensure_stock_crossgen2
-    info "in-tree R2R: sfxproj crossgen2 -> $STOCK_CROSSGEN2_DIR/tools/crossgen2"
+  fi
+  if [ -s "$clrbin_early/StandardOptimizationData.mibc" ]; then
+    local corelib_mibc_dir="$RUNTIME_REPO/artifacts/mibc/openharmony/$ARCH"
+    mkdir -p "$corelib_mibc_dir"
+    cp -f "$clrbin_early/StandardOptimizationData.mibc" "$corelib_mibc_dir/StandardOptimizationData.mibc"
+    info "in-tree R2R: PGO mibc staged for in-tree CoreLib R2R"
   fi
   # Mirror the verified host linux-x64 packs into the local NuGet feed (flat)
   # so the in-build tool restore (RestoreAdditionalProjectSources=$FEED) and
@@ -781,7 +785,7 @@ PYEOF
         /p:UseBootstrapLayout=true /p:BuildHostTools=true /p:ApiCompatValidateAssemblies=false \
         /p:RuntimeIdentifierGraphPath="$rsp" /p:IncludeSymbols=false \
         "/p:RestoreConfigFile=$NUGET_CONFIG" \
-        $IN_TREE_R2R_PACK_ARGS \
+        $R2R_PACK_ARGS \
         /p:PreReleaseVersionLabel="$LABEL" /p:PreReleaseVersion="$PRE" /p:StabilizePackageVersion=true /p:DotNetFinalVersionKind=release /p:OfficialBuildId="$BUILDID" \
         "/p:RestoreAdditionalProjectSources=$FEED" \
         -cmakeargs "-DCMAKE_SYSTEM_NAME=OHOS -DHAVE_CLOCK_MONOTONIC_COARSE_EXITCODE=0 -DHAVE_CLOCK_REALTIME_EXITCODE=0 -DHAVE_CLOCK_THREAD_CPUTIME_EXITCODE=0 -DHAVE_MMAP_DEV_ZERO_EXITCODE=0 -DHAVE_PROCFS_CTL_EXITCODE=1 -DHAVE_PROCFS_STAT_EXITCODE=0 -DHAVE_PROCFS_STATM_EXITCODE=0 -DHAVE_SCHED_GETCPU_EXITCODE=0 -DHAVE_SCHED_GET_PRIORITY_EXITCODE=0 -DHAVE_WORKING_CLOCK_GETTIME_EXITCODE=0 -DHAVE_WORKING_GETTIMEOFDAY_EXITCODE=0 -DONE_SHARED_MAPPING_PER_FILEREGION_PER_PROCESS_EXITCODE=1 -DREALPATH_SUPPORTS_NONEXISTENT_FILES_EXITCODE=1 -DHAVE_SHM_OPEN_THAT_WORKS_WELL_ENOUGH_WITH_MMAP_EXITCODE=0 -DHAVE_BROKEN_FIFO_KEVENT_EXITCODE=1 -DHAVE_BROKEN_FIFO_SELECT_EXITCODE=1 -DOPENSSL_ROOT_DIR=$OPENSSL_DIR -DOPENSSL_INCLUDE_DIR=$OPENSSL_DIR/include \
@@ -1183,33 +1187,11 @@ stage1() {
   info "Stage 1: runtime cross build (-os openharmony -arch $ARCH --cross)"
   export MSBUILDDISABLENODEREUSE=1
   cd "$RUNTIME_REPO"
-  # Bootstrap SDK RID graph must carry the openharmony entries (independent RID).
-  # Inject the repo's portable graph into every installed SDK whose graph lacks
-  # openharmony — the runtime build actually uses the global.json SDK version,
-  # which may differ from RIDGRAPH_SDKVER. Covers fresh clones / CI (no
-  # pre-seeded .dotnet). Only the portable graph is fork-owned: the legacy
-  # runtime.json is frozen upstream and the shipped layout always takes the
-  # Microsoft.NETCore.Platforms copy, so these .dotnet/ copies are bootstrap
-  # plumbing for RID resolution, not product content.
-  local eng_prsp="$SDK_REPO/eng/PortableRuntimeIdentifierGraph.openharmony.json"
-  local gjv=""
-  if [ -f "$RUNTIME_REPO/global.json" ]; then
-    gjv=$(python3 -c "import json;print(json.load(open('$RUNTIME_REPO/global.json'))['sdk']['version'])" 2>/dev/null || true)
-  fi
-  for v in $RIDGRAPH_SDKVER $gjv; do
-    [ -n "$v" ] || continue
-    local sdkdir="$RUNTIME_REPO/.dotnet/sdk/$v"
-    [ -d "$sdkdir" ] || continue
-    local rsp="$sdkdir/RuntimeIdentifierGraph.json"
-    if [ -f "$rsp" ] && ! python3 -c "import json,sys; sys.exit(0 if 'openharmony-arm64' in json.load(open('$rsp'))['runtimes'] else 1)" 2>/dev/null; then
-      [ -f "$eng_prsp" ] || die "no eng portable graph at $eng_prsp"
-      cp -f "$eng_prsp" "$rsp"
-      cp -f "$eng_prsp" "$sdkdir/PortableRuntimeIdentifierGraph.json"
-      info "injected eng/ portable openharmony RID graph into bootstrap SDK $v"
-    fi
-  done
-  local rsp="$RUNTIME_REPO/.dotnet/sdk/$RIDGRAPH_SDKVER/RuntimeIdentifierGraph.json"
-  [ -f "$rsp" ] || die "RID graph not found at $rsp (bootstrap SDK lacks openharmony) — inject eng/ graphs first"
+  # The bootstrap SDK's bundled portable RID graph must carry the openharmony
+  # RID. Upstream Microsoft.NETCore.Platforms now includes it; rely on the
+  # installed SDK graph and fail closed when the bootstrap is stale.
+  local rsp=""
+  rsp="$(portable_rid_graph_for_repo "$RUNTIME_REPO" runtime)" || die "no bootstrap SDK PortableRuntimeIdentifierGraph.json carrying $RID under $RUNTIME_REPO/.dotnet/sdk — update BOOTSTRAP_SDK_VERSION and the repo global.json to an official SDK with upstream openharmony RIDs (fork RID graph injection was removed)"
   # crossgen2_inbuild publish (self-contained) resolves AppHostSourcePath to
   # artifacts/bootstrap/openharmony-arm64/host/apphost when UseBootstrapLayout=true;
   # if the bootstrap layout is stale/missing the publish dies MSB3030. Build
@@ -1360,6 +1342,7 @@ for x in glob.glob(dirp+'/*.nuspec'): shutil.copy(x, dirp+'/$HOSTPACK_ID.nuspec'
   ./build.sh -os openharmony -arch "$ARCH" --cross -c "$CONFIG" -lc "$CONFIG" -rc "$CONFIG" \
     /p:UseBootstrapLayout=true /p:ApiCompatValidateAssemblies=false \
     -subset clr.aot+packs \
+    $R2R_PACK_ARGS \
     /p:RuntimeIdentifierGraphPath="$rsp" /p:IncludeSymbols=false \
     /p:PreReleaseVersionLabel="$LABEL" /p:PreReleaseVersion="$PRE" /p:StabilizePackageVersion=true /p:DotNetFinalVersionKind=release /p:OfficialBuildId="$BUILDID" \
     2>&1 | tee -a "$LOG" || die "runtime build (clr.aot+packs / ILCompiler) failed"
@@ -1528,35 +1511,17 @@ open('$naot_tmp/libSystem.Security.Cryptography.Native.OpenSsl.a', 'wb').write(d
     info "WARN: NativeAOT runtime pack not found under artifacts/packages/$CONFIG/*Shipping; skipped the pack shim check"
   fi
 
-  # --- ReadyToRun CoreLib with the OFFICIAL crossgen2 (CI-aligned) ---
-  # fork crossgen2_inbuild hangs at startup (round-13); the official NuGet
-  # crossgen2 compiles the openharmony CoreLib R2R (PGO when the mibc exists).
-  ensure_stock_crossgen2
+  # --- ReadyToRun CoreLib (in-tree crossgen2) ---
+  # crossgen-corelib.proj R2Rs CoreLib as part of clr+libs+packs with the
+  # runtime build's in-build host crossgen2; the fork stock-crossgen2 post-pass
+  # is removed. Fail closed if the in-tree image is still IL.
   local clrbin="$RUNTIME_REPO/artifacts/bin/coreclr/openharmony.$ARCH.$CONFIG"
-  # Read the CoreLib IL from the compiler obj dir: the bin IL/ copy is clobbered
-  # (0-byte) by later build steps, which made crossgen2 die on an empty file.
   local corelib_il="$RUNTIME_REPO/artifacts/obj/coreclr/System.Private.CoreLib/openharmony.$ARCH.$CONFIG/System.Private.CoreLib.dll"
   [ -s "$corelib_il" ] || die "CoreLib IL missing: $corelib_il"
-  info "producing ReadyToRun CoreLib (official crossgen2, PGO if mibc present)..."
-  # PGO data: the reference runtime pack (downloaded on demand) carries
-  # tools/StandardOptimizationData.mibc (profiles for the reference-pack
-  # assemblies; verified applicable: PGO crossgen of System.Text.Json emits a
-  # PGO image). Seed it when the clean build did not produce its own.
-  if [ ! -s "$clrbin/StandardOptimizationData.mibc" ] && resolve_reference_runtime_pack; then
-    (python3 -c "
-import zipfile
-z = zipfile.ZipFile('$REFERENCE_RUNTIME_PACK')
-open('$clrbin/StandardOptimizationData.mibc','wb').write(z.read('tools/StandardOptimizationData.mibc'))
-" && info "PGO mibc seeded from the reference runtime pack") || info "PGO mibc seed failed - continuing without PGO"
-  fi
-  local mibc="$clrbin/StandardOptimizationData.mibc"
-  local pgo_args=()
-  [ -s "$mibc" ] && pgo_args=(-m:"$mibc" --embed-pgo-data) || info "no PGO mibc (clean build) — R2R without PGO"
-  (cd "$STOCK_CROSSGEN2_DIR/tools" && DOTNET_ROOT="$RUNTIME_REPO/.dotnet" ./crossgen2 \
-      -o:"$clrbin/System.Private.CoreLib.dll" -r:"$corelib_il" \
-      --targetarch:arm64 --obj-format:pe --targetos:linux \
-      "${pgo_args[@]}" -O \
-      "$corelib_il") 2>&1 | tee -a "$LOG" || die "R2R CoreLib (official crossgen2) failed"
+  [ -s "$clrbin/System.Private.CoreLib.dll" ] || die "in-tree R2R CoreLib missing: $clrbin/System.Private.CoreLib.dll"
+  is_r2r_pe "$clrbin/System.Private.CoreLib.dll" \
+    || die "in-tree CoreLib at $clrbin/System.Private.CoreLib.dll is not a ReadyToRun image (check the runtime crossgen-corelib OpenHarmony cleanup)"
+  info "in-tree ReadyToRun CoreLib ready ($(stat -c%s "$clrbin/System.Private.CoreLib.dll") bytes)"
   # the runtime pack lives in the native/ dir of the layout; sync the R2R image
   local rtpk="$ship/Microsoft.NETCore.App.Runtime.$RID.$RT_VERSION.nupkg"
   local rtl="$RUNTIME_REPO/artifacts/bin/microsoft.netcore.app.runtime.$RID/$CONFIG"
@@ -1585,128 +1550,10 @@ open('$clrbin/StandardOptimizationData.mibc','wb').write(z.read('tools/StandardO
   done
   [ -n "$rep_ok" ] || die "replace pack CoreLib failed after retries"
   info "runtime pack CoreLib swapped to R2R ($(stat -c%s "$rtpk") bytes)"
-  # --- framework-wide ReadyToRun overlay (mac model, 2026-09-13) -------------
-  # The SDK skips already-R2R framework assemblies when a self-contained app
-  # publishes with PublishReadyToRun, so overlaying the whole framework here
-  # turns device publishes into app-only compiles (previously ~180 assemblies,
-  # hours on device). Same stock crossgen2 as the CoreLib step; per-assembly
-  # failures (facades/no-IL) are tolerated and stay PureIL.
-  # --- diagnostic: in-build crossgen2 (host) on the OHOS CoreLib ------------
-  # Round 12/13 saw the official-shape tool hang at startup while the
-  # framework-dependent workarounds were in place; the TargetRid fix (host
-  # tools resolve the NuGet host pack, the local pack override is target-only)
-  # superseded those workarounds, so publish the official shape here for the
-  # build host and run a bounded probe. This records whether the in-tree
-  # sfxproj PublishReadyToRun path is viable (the round 12/13 hang was never
-  # re-tested after the fix).
-  # Diagnostic only: the script runs with 'set -euo pipefail', and a failed
-  # probe must never fail the build. Everything below runs with 'set +e'
-  # (restored at the end of the block), including the initial artifact lookup.
-  set +e
-  local cg2inb=""
-  local cg2_probe_rid=""
-  case "$(uname -m)" in
-    x86_64|amd64) cg2_probe_rid="linux-x64" ;;
-    aarch64|arm64) cg2_probe_rid="linux-arm64" ;;
-  esac
-  cg2inb=$(ls "$RUNTIME_REPO/artifacts/bin"/*/crossgen2/crossgen2 2>/dev/null | head -1)
-  if [ -z "$cg2inb" ] && [ -n "$cg2_probe_rid" ]; then
-    local cg2pub_log="$WORK/inbuild-crossgen2-publish.log"
-    local cg2out="$WORK/inbuild-crossgen2"
-    info "crossgen2 probe: publishing in-build crossgen2 (official shape, $cg2_probe_rid)"
-    # Mirror the ilc/crossgen2 split-publish recipe (proven in CI): build from
-    # the repo root with the build's target properties, but for the build HOST
-    # RID and with the official tool shape untouched. PublishDir is pinned to a
-    # work path because the project's default ($(RuntimeBinDir)$(BuildArchitecture)/crossgen2)
-    # resolves to an empty BuildArchitecture in a direct invocation, which made
-    # the artifact undiscoverable. The 'hostver' variant additionally pins the
-    # host runtime pack version the build re-versions into the local feeds.
-    for cg2_variant in base hostver; do
-      local cg2_extra=""
-      if [ "$cg2_variant" = "hostver" ]; then cg2_extra="/p:RuntimeFrameworkVersion=$VERSION_BAND"; fi
-      rm -rf "$cg2out"
-      : > "$cg2pub_log"
-      ( cd "$RUNTIME_REPO" && \
-        timeout 900 ./.dotnet/dotnet build src/coreclr/tools/aot/crossgen2/crossgen2_inbuild.csproj \
-          -c "$CONFIG" -r "$cg2_probe_rid" -t:Publish \
-          -p:TargetOS=openharmony -p:TargetArchitecture="$ARCH" -p:PortableOS=openharmony \
-          -p:UseBootstrap=true -p:CrossBuild=true \
-          "/p:PublishDir=$cg2out/" \
-          /p:OfficialBuildId="$BUILDID" /p:PreReleaseVersionLabel="$LABEL" /p:PreReleaseVersion="$PRE" /p:StabilizePackageVersion=true /p:DotNetFinalVersionKind=release \
-          $cg2_extra \
-          "/p:RuntimeIdentifierGraphPath=$rsp" -p:IncludeSymbols=false -v:q -nologo \
-          ) >> "$cg2pub_log" 2>&1
-      cg2inb="$cg2out/crossgen2"
-      if [ ! -f "$cg2inb" ]; then
-        cg2inb=$(ls "$RUNTIME_REPO/artifacts/bin"/*/crossgen2/crossgen2 2>/dev/null | head -1)
-      fi
-      if [ -n "$cg2inb" ]; then break; fi
-      local cg2_err=""
-      cg2_err=$(grep -aE ": error|error [A-Z]{2,}[0-9]{4}|Build FAILED|MSB[0-9]{4}|NETSDK[0-9]{4}|NU[0-9]{4}" "$cg2pub_log" 2>/dev/null | head -1)
-      info "crossgen2 probe: publish variant '$cg2_variant' failed: ${cg2_err:-no recognizable error; tail follows}"
-      tail -12 "$cg2pub_log" 2>/dev/null
-    done
-    # In-build tool publishes can leave MSBuild nodes that clobber later
-    # outputs; mirror the ilc re-publish cleanup.
-    pkill -9 -f "MSBuild.*nodem" 2>/dev/null
-    sleep 2
-  fi
-  if [ -n "$cg2inb" ]; then
-    local probe_out="$WORK/inbuild-crossgen2-probe.dll"
-    rm -f "$probe_out"
-    if DOTNET_ROOT="$RUNTIME_REPO/.dotnet" timeout 180 "$cg2inb" -o:"$probe_out" -r:"$corelib_il" \
-        --targetarch:arm64 --obj-format:pe --targetos:linux -O "$corelib_il" > "$WORK/inbuild-crossgen2-probe.log" 2>&1; then
-      info "crossgen2 probe: in-build tool OK (image $(stat -c%s "$probe_out" 2>/dev/null || echo 0) B, tool $(stat -c%s "$cg2inb" 2>/dev/null || echo 0) B)"
-    else
-      local probe_rc=$?
-      info "crossgen2 probe: in-build tool FAILED (rc=$probe_rc; 124=timeout) - log $WORK/inbuild-crossgen2-probe.log"
-    fi
-  elif [ -f "$WORK/inbuild-crossgen2-publish.log" ]; then
-    info "crossgen2 probe: in-build tool publish failed - log $WORK/inbuild-crossgen2-publish.log"
-  else
-    info "crossgen2 probe: in-build crossgen2 binary not found"
-  fi
-  set -e
-  if [ "$OHOS_FRAMEWORK_R2R" = "1" ] && [ "$OHOS_IN_TREE_R2R" != "1" ]; then
-    local libdir="$rtl/runtimes/$RID/lib/$TFM"
-    local r2rout="$WORK/framework-r2r"
-    local r2rrefs="$WORK/framework-r2r-refs"
-    [ -d "$libdir" ] || die "framework R2R: layout lib dir missing: $libdir"
-    rm -rf "$r2rout" "$r2rrefs"
-    mkdir -p "$r2rout" "$r2rrefs"
-    # The sfxproj layout keeps System.Private.CoreLib out of lib/$TFM (the
-    # pack assembly step adds it); crossgen2 needs it as the core reference, so
-    # add the IL image from the compiler obj dir to the ref set.
-    cp -f "$libdir"/*.dll "$r2rrefs/" 2>/dev/null || true
-    cp -f "$corelib_il" "$r2rrefs/System.Private.CoreLib.dll" || die "framework R2R: CoreLib ref missing"
-    info "framework R2R: compiling $(find "$libdir" -maxdepth 1 -name '*.dll' | wc -l) assemblies (stock crossgen2, jobs=$R2R_JOBS)..."
-    local r2r_mibc=()
-    [ -s "$mibc" ] && r2r_mibc=(--mibc "$mibc") || info "framework R2R: no PGO mibc - compiling without PGO"
-    DOTNET_ROOT="$RUNTIME_REPO/.dotnet" python3 "$SCRIPT_DIR/crossgen-framework.py" \
-      --crossgen2 "$STOCK_CROSSGEN2_DIR/tools/crossgen2" \
-      --libdir "$libdir" --refdir "$r2rrefs" --outdir "$r2rout" --jobs "$R2R_JOBS" \
-      "${r2r_mibc[@]}" \
-      2>&1 | tee -a "$LOG" || die "framework R2R crossgen failed"
-    # the CoreLib R2R image (swapped into the pack above) also belongs to the
-    # overlay set so the tarball/SDK shared framework gets it too
-    cp -f "$clrbin/System.Private.CoreLib.dll" "$r2rout/" || die "framework R2R: CoreLib R2R image missing"
-    python3 "$SCRIPT_DIR/overlay-pack.py" "$rtpk" "$r2rout" || die "framework R2R pack overlay failed"
-    cp -f "$r2rout"/*.dll "$libdir/" 2>/dev/null || true
-    # the runtime tarball is created by the runtime build before this point; the
-    # SDK redist consumes it, so overlaying it makes the SDK shared framework
-    # R2R as well (FD apps no longer JIT the runtime framework).
-    local rttb
-    rttb=$(ls "$ship"/dotnet-runtime-*"$RT_VERSION"*.tar.gz 2>/dev/null | head -1) || true
-    if [ -n "$rttb" ]; then
-      python3 "$SCRIPT_DIR/overlay-tarball.py" "$rttb" "$r2rout" || die "framework R2R tarball overlay failed"
-      info "framework R2R: overlaid runtime tarball $(basename "$rttb")"
-    else
-      info "framework R2R: runtime tarball for $RT_VERSION not found yet (skipped)"
-    fi
-    info "framework R2R: overlaid pack ($(stat -c%s "$rtpk") bytes) + layout"
-  elif [ "$OHOS_IN_TREE_R2R" = "1" ]; then
-    info "in-tree R2R: out-of-tree runtime framework overlay skipped (handled by the build)"
-  fi
+  # Runtime framework R2R and CoreLib R2R are produced in-tree by the runtime
+  # build (CoreCLR.sfxproj + crossgen-corelib.proj); no out-of-tree overlay or
+  # stock-crossgen2 post-pass is used.
+  info "in-tree R2R: runtime CoreLib + framework images produced by the runtime build"
   # The reference-pack assembly can keep the old dlopen shim; install the
   # source-built static 3.5.10 shim before the pack/tarball enter the feed.
   install_static_crypto_shim_into_runtime "$rtpk" "$rtl"
@@ -1786,29 +1633,8 @@ stage3() {
   # from the freshly built runtime pack (the pre-build seed cannot cover it).
   seed_musl_runtime_pack_alias_for_product_version
   cd "$ASCORE_REPO"
-  local eng_pgraph="$SDK_REPO/eng/PortableRuntimeIdentifierGraph.openharmony.json"
-  [ -f "$eng_pgraph" ] || die "no eng portable graph at $eng_pgraph"
-  for sd in "$ASCORE_REPO"/.dotnet/sdk/*/; do
-    local ridgraph="$sd/PortableRuntimeIdentifierGraph.json"
-    if [ ! -f "$ridgraph" ] || ! python3 -c "import json,sys; sys.exit(0 if 'openharmony-arm64' in json.load(open('$ridgraph'))['runtimes'] else 1)" 2>/dev/null; then
-      mkdir -p "$(dirname "$ridgraph")"
-      cp -f "$eng_pgraph" "$ridgraph"
-      info "injected eng/ portable RID graph into aspnetcore SDK $(basename "$sd")"
-    fi
-  done
-  # NETSDK1083 (openharmony-arm64 not recognized) — the aspnetcore bootstrap SDK's
-  # legacy-named graph is read by old-TFM tooling, so keep it in sync with the
-  # portable content. Inject into every installed SDK (the build uses global.json's,
-  # which may not be RIDGRAPH_SDKVER). Both copies are .dotnet/ bootstrap plumbing.
-  for sd in "$ASCORE_REPO"/.dotnet/sdk/*/; do
-    local arsp="$sd/RuntimeIdentifierGraph.json"
-    [ -f "$arsp" ] || continue
-    if ! python3 -c "import json,sys; sys.exit(0 if 'openharmony-arm64' in json.load(open('$arsp'))['runtimes'] else 1)" 2>/dev/null; then
-      [ -f "$eng_pgraph" ] || die "no eng portable graph for aspnetcore inject"
-      cp -f "$eng_pgraph" "$arsp"
-      info "injected eng/ portable RID graph into aspnetcore SDK $(basename "$sd")"
-    fi
-  done
+  local ridgraph=""
+  ridgraph="$(portable_rid_graph_for_repo "$ASCORE_REPO" aspnetcore)" || die "no aspnetcore bootstrap SDK PortableRuntimeIdentifierGraph.json carrying $RID under $ASCORE_REPO/.dotnet/sdk — update BOOTSTRAP_SDK_VERSION and aspnetcore/global.json (fork RID graph injection was removed)"
   # aspnetcore's darc-flowed runtime version points at a feed that has no
   # openharmony packs — override the runtime-driven versions to the locally
   # built one so restore hits our feed.
@@ -1835,7 +1661,7 @@ stage3() {
     -p:IncludeComponentsWebAssets=false \
     --projects "$(pwd)/src/Framework/App.Runtime/src/aspnetcore-runtime.proj" \
     -p:PublicBaseURL="http://localhost:$ASSET_PORT/" \
-    -p:PublishReadyToRun=false -p:NativeAotSupported=false \
+    -p:NativeAotSupported=false \
     -p:RestoreAdditionalProjectSources="$FEED" \
     -p:RuntimeIdentifierGraphPath="$ridgraph" \
     -p:MicrosoftNETCoreAppRefPackageVersion="$rtver" \
@@ -1845,55 +1671,9 @@ stage3() {
     /p:PreReleaseVersionLabel="$LABEL" /p:PreReleaseVersion="$PRE" /p:StabilizePackageVersion=true /p:DotNetFinalVersionKind=release /p:OfficialBuildId="$BUILDID" \
     2>&1 | tee -a "$LOG" || die "aspnetcore build failed"
   local aship="$ASCORE_REPO/artifacts/packages/$CONFIG/Shipping"
-  # --- aspnetcore ReadyToRun overlay (mac model, 2026-09-13) -----------------
-  # Same stock crossgen2 + PGO mibc as the runtime framework overlay: the
-  # AspNetCore shared framework is pure IL in the pack, so every ASP.NET app
-  # would JIT it on device. Compile/overlay here, before the pre-sign step, so
-  # the R2R images are signed together with the rest of the pack and tarball.
-  if [ "$OHOS_FRAMEWORK_R2R" = "1" ]; then
-    local asppk asptb asplib aspout asprefs
-    asppk=$(ls "$aship"/Microsoft.AspNetCore.App.Runtime*"$RID"*"$RT_VERSION"*.nupkg 2>/dev/null | grep -v symbols | head -1 || true)
-    asptb=$(ls "$aship"/aspnetcore-runtime-*"$RID"*.tar.gz 2>/dev/null | head -1 || true)
-    if [ -n "$asppk" ]; then
-      asplib="$WORK/aspnet-r2r-lib"
-      aspout="$WORK/aspnet-r2r"
-      asprefs="$WORK/aspnet-r2r-refs"
-      rm -rf "$asplib" "$aspout" "$asprefs"
-      mkdir -p "$asplib" "$aspout" "$asprefs"
-      python3 - "$asppk" "$asplib" "$RID" <<'PY' || die "aspnetcore R2R: pack extraction failed"
-import os, sys, zipfile
-nupkg, outdir, rid = sys.argv[1], sys.argv[2], sys.argv[3]
-prefix = "runtimes/%s/lib/net" % rid
-count = 0
-with zipfile.ZipFile(nupkg) as z:
-    for name in z.namelist():
-        if name.startswith(prefix) and name.endswith(".dll"):
-            with z.open(name) as src, open(os.path.join(outdir, os.path.basename(name)), "wb") as dst:
-                dst.write(src.read())
-            count += 1
-print("aspnetcore R2R: extracted %d assemblies" % count)
-PY
-      cp -f "$asplib"/*.dll "$asprefs/" 2>/dev/null || true
-      cp -f "$RUNTIME_REPO/artifacts/bin/microsoft.netcore.app.runtime.$RID/$CONFIG/runtimes/$RID/lib/$TFM"/*.dll "$asprefs/" 2>/dev/null || true
-      cp -f "$RUNTIME_REPO/artifacts/obj/coreclr/System.Private.CoreLib/openharmony.$ARCH.$CONFIG/System.Private.CoreLib.dll" "$asprefs/System.Private.CoreLib.dll" || die "aspnetcore R2R: CoreLib ref missing"
-      local as_mibc=()
-      local as_mibc_file="$RUNTIME_REPO/artifacts/bin/coreclr/openharmony.$ARCH.$CONFIG/StandardOptimizationData.mibc"
-      [ -s "$as_mibc_file" ] && as_mibc=(--mibc "$as_mibc_file") || info "aspnetcore R2R: no PGO mibc - compiling without PGO"
-      info "aspnetcore R2R: compiling $(find "$asplib" -maxdepth 1 -name '*.dll' | wc -l) assemblies (stock crossgen2, jobs=$R2R_JOBS)..."
-      DOTNET_ROOT="$RUNTIME_REPO/.dotnet" python3 "$SCRIPT_DIR/crossgen-framework.py" \
-        --crossgen2 "$STOCK_CROSSGEN2_DIR/tools/crossgen2" \
-        --libdir "$asplib" --refdir "$asprefs" --outdir "$aspout" --jobs "$R2R_JOBS" \
-        "${as_mibc[@]}" \
-        2>&1 | tee -a "$LOG" || die "aspnetcore R2R crossgen failed"
-      python3 "$SCRIPT_DIR/overlay-pack.py" "$asppk" "$aspout" || die "aspnetcore R2R pack overlay failed"
-      if [ -n "$asptb" ]; then
-        python3 "$SCRIPT_DIR/overlay-tarball.py" "$asptb" "$aspout" || die "aspnetcore R2R tarball overlay failed"
-      fi
-      info "aspnetcore R2R: overlaid pack ($(stat -c%s "$asppk") bytes)${asptb:+, tarball $(stat -c%s "$asptb") bytes}"
-    else
-      info "aspnetcore R2R: no App.Runtime pack found - skipped"
-    fi
-  fi
+  # ASP.NET Core R2R is built in-tree by PublishReadyToRun (upstream default
+  # for the Release App.Runtime build); no out-of-tree overlay is used.
+  info "in-tree R2R: aspnetcore R2R images produced by the App.Runtime build"
   # pre-sign aspnetcore App.Runtime ELF (shared framework loaded on device)
   for pk in "$aship"/Microsoft.AspNetCore.App.Runtime*"$RID"*"$RT_VERSION"*.nupkg; do
     [ -f "$pk" ] && sign_all "$pk"

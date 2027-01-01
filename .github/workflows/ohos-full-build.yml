@@ -34,10 +34,6 @@ on:
         description: sdk-ohos release for the SDK redist (empty = v<SDK_VERSION>-openharmony; use -rN to keep an existing release)
         required: false
         default: ''
-      crossgen2_version:
-        description: Stock crossgen2 version for R2R CoreLib (empty uses versions.env)
-        required: false
-        default: ''
       dotnet_install_sha256:
         description: sha256 pin for the dot.net dotnet-install.sh bootstrap script (empty uses the in-repo pin)
         required: false
@@ -54,10 +50,6 @@ on:
         description: sha256 pin for the ICU source tarball (empty resolves SHASUM512.txt)
         required: false
         default: ''
-      in_tree_r2r:
-        description: 'A/B: R2R the runtime framework in-tree (OpenHarmonyInTreeR2R, in-build crossgen2) instead of the out-of-tree overlay'
-        type: boolean
-        default: false
       skip_sdk:
         description: Build runtime + aspnetcore only; skip the SDK packaging stage
         type: boolean
@@ -96,7 +88,6 @@ jobs:
     timeout-minutes: 355
     env:
       CI: 'true'
-      OHOS_IN_TREE_R2R: ${{ inputs.in_tree_r2r == true && '1' || '0' }}
       # Pinned digests (C6). dotnet-install.sh is MUTABLE upstream: when the
       # download pin mismatches, review https://dot.net/v1/dotnet-install.sh and
       # pass the new digest via the dotnet_install_sha256 input (or edit here).
@@ -197,7 +188,7 @@ jobs:
           #                 ElfSigner source / global.json SDK pin).
           #   scripts_asp = stage 3 (aspnetcore) inputs. Stage 3 consumes the
           #                 stage 1 outputs (feed, runtime layout, R2R assets,
-          #                 PGO mibc, stock crossgen2), so it must stay a
+          #                 PGO mibc), so it must stay a
           #                 SUPERSET of scripts_rt. Every stage-3 helper is
           #                 shared with stage 1 today, hence asp starts from
           #                 rt; an aspnetcore-only helper is hashed into
@@ -211,14 +202,11 @@ jobs:
           #
           # Groups: versions.env, build/build-ohos-all.sh and
           # build/ohos-ci-env.sh (toolchain), plus the helpers shared by
-          # stages 1+3 - build/crossgen-framework.py, build/overlay-pack.py,
-          # build/overlay-tarball.py, build/sign-ohos-pre.py,
+          # stages 1+3 - build/sign-ohos-pre.py,
           # build/ohos-sign-common.sh (sign_all/ensure_selfsign), selfsign.cs +
           # selfsign.csproj (and the Directory.Build.* scoping their build) -
-          # go into both keys. Three sdk-checkout files outside
+          # go into both keys. Two sdk-checkout files outside
           # eng/ohos-install/ are stages-1+3 inputs too:
-          # eng/PortableRuntimeIdentifierGraph.openharmony.json is injected
-          # into the runtime/aspnetcore bootstrap SDKs (RID resolution),
           # src/Tasks/Microsoft.NET.Build.Tasks/ElfSigner.cs is compiled into
           # the selfsign tool used for the pre-sign step, and global.json pins
           # the SDK that publishes that tool (the publish runs from the sdk
@@ -263,7 +251,7 @@ jobs:
           # over the four digests) to both keys instead, so a toolchain change
           # can no longer hit a stage cache built with the old toolchain.
           # ------------------------------------------------------------------
-          rt_scripts='${{ hashFiles('sdk/eng/ohos-install/versions.env', 'sdk/eng/ohos-install/build/build-ohos-all.sh', 'sdk/eng/ohos-install/build/ohos-ci-env.sh', 'sdk/eng/ohos-install/build/crossgen-framework.py', 'sdk/eng/ohos-install/build/overlay-pack.py', 'sdk/eng/ohos-install/build/overlay-tarball.py', 'sdk/eng/ohos-install/build/sign-ohos-pre.py', 'sdk/eng/ohos-install/build/ohos-sign-common.sh', 'sdk/eng/ohos-install/selfsign.cs', 'sdk/eng/ohos-install/selfsign.csproj', 'sdk/eng/ohos-install/Directory.Build.props', 'sdk/eng/ohos-install/Directory.Build.targets', 'sdk/eng/ohos-install/install-dotnet-ohos.sh', 'sdk/eng/ohos-install/install-dotnet-runtime.sh', 'sdk/eng/ohos-install/build/alias-runtime-pack.py', 'sdk/eng/ohos-install/build/assemble-crossgen2-pack.py', 'sdk/eng/ohos-install/build/assemble-ilc-pack.py', 'sdk/eng/ohos-install/build/pack-runtime.py', 'sdk/eng/ohos-install/build/replace-pack-corelib.py', 'sdk/eng/PortableRuntimeIdentifierGraph.openharmony.json', 'sdk/global.json', 'sdk/src/Tasks/Microsoft.NET.Build.Tasks/ElfSigner.cs') }}'
+          rt_scripts='${{ hashFiles('sdk/eng/ohos-install/versions.env', 'sdk/eng/ohos-install/build/build-ohos-all.sh', 'sdk/eng/ohos-install/build/ohos-ci-env.sh', 'sdk/eng/ohos-install/build/sign-ohos-pre.py', 'sdk/eng/ohos-install/build/ohos-sign-common.sh', 'sdk/eng/ohos-install/selfsign.cs', 'sdk/eng/ohos-install/selfsign.csproj', 'sdk/eng/ohos-install/Directory.Build.props', 'sdk/eng/ohos-install/Directory.Build.targets', 'sdk/eng/ohos-install/install-dotnet-ohos.sh', 'sdk/eng/ohos-install/install-dotnet-runtime.sh', 'sdk/eng/ohos-install/build/alias-runtime-pack.py', 'sdk/eng/ohos-install/build/assemble-crossgen2-pack.py', 'sdk/eng/ohos-install/build/assemble-ilc-pack.py', 'sdk/eng/ohos-install/build/pack-runtime.py', 'sdk/eng/ohos-install/build/replace-pack-corelib.py', 'sdk/global.json', 'sdk/src/Tasks/Microsoft.NET.Build.Tasks/ElfSigner.cs') }}'
           asp_scripts="$rt_scripts"   # + aspnetcore-only helpers when any appear
           scripts='${{ hashFiles('sdk/eng/ohos-install/**', '!sdk/eng/ohos-install/.work/**') }}'
           # Fail closed when a listed stage input is missing: hashFiles drops
@@ -272,9 +260,6 @@ jobs:
             sdk/eng/ohos-install/versions.env \
             sdk/eng/ohos-install/build/build-ohos-all.sh \
             sdk/eng/ohos-install/build/ohos-ci-env.sh \
-            sdk/eng/ohos-install/build/crossgen-framework.py \
-            sdk/eng/ohos-install/build/overlay-pack.py \
-            sdk/eng/ohos-install/build/overlay-tarball.py \
             sdk/eng/ohos-install/build/sign-ohos-pre.py \
             sdk/eng/ohos-install/build/ohos-sign-common.sh \
             sdk/eng/ohos-install/selfsign.cs \
@@ -288,7 +273,6 @@ jobs:
             sdk/eng/ohos-install/build/assemble-ilc-pack.py \
             sdk/eng/ohos-install/build/pack-runtime.py \
             sdk/eng/ohos-install/build/replace-pack-corelib.py \
-            sdk/eng/PortableRuntimeIdentifierGraph.openharmony.json \
             sdk/global.json \
             sdk/src/Tasks/Microsoft.NET.Build.Tasks/ElfSigner.cs; do
             [ -f "$f" ] || { echo "::error::stage cache-key input missing: $f (update the pattern list in 'Resolve stage SHAs + cache keys')"; exit 1; }
@@ -299,8 +283,8 @@ jobs:
             echo "scripts_rt=$rt_scripts"
             echo "scripts_asp=$asp_scripts"
             echo "scripts=$scripts"
-            echo "rt_key=ohos-rt-${{ inputs.rid }}-${{ inputs.buildid }}-${{ inputs.in_tree_r2r }}-${{ inputs.crossgen2_version }}-$rt-$rt_scripts"
-            echo "asp_key=ohos-asp-${{ inputs.rid }}-${{ inputs.buildid }}-${{ inputs.in_tree_r2r }}-${{ inputs.crossgen2_version }}-$rt-$asp-$asp_scripts"
+            echo "rt_key=ohos-rt-${{ inputs.rid }}-${{ inputs.buildid }}-$rt-$rt_scripts"
+            echo "asp_key=ohos-asp-${{ inputs.rid }}-${{ inputs.buildid }}-$rt-$asp-$asp_scripts"
           } >> "$GITHUB_OUTPUT"
           echo "runtime=$rt aspnetcore=$asp"
           echo "scripts_rt=$rt_scripts scripts_asp=$asp_scripts scripts=$scripts"
@@ -310,7 +294,6 @@ jobs:
         env:
           BUILDID_INPUT: ${{ inputs.buildid }}
           RID_INPUT: ${{ inputs.rid }}
-          CROSSGEN2_VERSION_INPUT: ${{ inputs.crossgen2_version }}
           RUNTIME_REF_INPUT: ${{ inputs.runtime_ref }}
         run: |
           set -a
@@ -322,17 +305,14 @@ jobs:
           # versions.env default since the rc.2 mainline adoption. The legacy
           # rc.1 line passes buildid=20260901.109 (the workflow input) explicitly.
           RID="${RID_INPUT:-$RID}"
-          STOCK_CROSSGEN2_VERSION="${CROSSGEN2_VERSION_INPUT:-$CI_STOCK_CROSSGEN2_VERSION}"
           {
             echo "BUILDID=$BUILDID"
             echo "RID=$RID"
-            echo "STOCK_CROSSGEN2_VERSION=$STOCK_CROSSGEN2_VERSION"
             echo "VERSION_BAND=$VERSION_BAND"
             echo "RT_VERSION=$RT_VERSION"
             echo "SDK_VERSION=$SDK_VERSION"
             echo "BOOTSTRAP_SDK_VERSION=$BOOTSTRAP_SDK_VERSION"
             echo "BOOTSTRAP_RUNTIME_VERSION=$BOOTSTRAP_RUNTIME_VERSION"
-            echo "RIDGRAPH_SDK_VERSION=$RIDGRAPH_SDK_VERSION"
             echo "REFERENCE_RUNTIME_PACK_VERSION=$REFERENCE_RUNTIME_PACK_VERSION"
             echo "REF_PACK_SHA256=$REF_PACK_SHA256"
             echo "HOST_PACK_BRANCH_VERSION=$HOST_PACK_BRANCH_VERSION"
@@ -341,7 +321,7 @@ jobs:
             echo "WORKLOAD_BUNDLE_SHA256=$WORKLOAD_BUNDLE_SHA256"
             echo "GH_USER=$GH_USER"
           } >> "$GITHUB_ENV"
-          echo "buildid=$BUILDID rid=$RID crossgen2=$STOCK_CROSSGEN2_VERSION"
+          echo "buildid=$BUILDID rid=$RID"
           echo "runtime=$RT_VERSION sdk=$SDK_VERSION"
 
       - name: "Preflight: dispatched refs must carry the pinned band"
@@ -539,13 +519,7 @@ jobs:
           # runtime global.json SDK (actual build SDK)
           bash /tmp/dotnet-install.sh --version "$BOOTSTRAP_SDK_VERSION" \
             --install-dir "$GITHUB_WORKSPACE/runtime/.dotnet" --no-path
-          # RIDGRAPH_SDK_VERSION (shims + aspnetcore portable graph)
-          bash /tmp/dotnet-install.sh --version "$RIDGRAPH_SDK_VERSION" \
-            --install-dir "$GITHUB_WORKSPACE/runtime/.dotnet" --no-path
-          bash /tmp/dotnet-install.sh --version "$RIDGRAPH_SDK_VERSION" \
-            --install-dir "$GITHUB_WORKSPACE/aspnetcore/.dotnet" --no-path
-          # aspnetcore global.json SDK (arcade would download it mid-build, too
-          # late for the RID graph injection before the build)
+          # aspnetcore global.json SDK (arcade would download it mid-build)
           bash /tmp/dotnet-install.sh --version "$BOOTSTRAP_SDK_VERSION" \
             --install-dir "$GITHUB_WORKSPACE/aspnetcore/.dotnet" --no-path
           # sdk global.json SDK: selfsign is published from the sdk checkout, so
@@ -558,6 +532,28 @@ jobs:
           echo "sdk global.json SDK: $SDK_GLOBAL_VERSION"
           bash /tmp/dotnet-install.sh --version "$SDK_GLOBAL_VERSION" \
             --install-dir "$GITHUB_WORKSPACE/sdk/.dotnet" --no-path
+          # Fail closed when a bootstrap SDK lacks the upstream openharmony RID
+          # graph: the fork mirror/injection was removed in the L7 cleanup.
+          python3 - "$RID" \
+            "$GITHUB_WORKSPACE/runtime/.dotnet/sdk" \
+            "$GITHUB_WORKSPACE/aspnetcore/.dotnet/sdk" \
+            "$GITHUB_WORKSPACE/sdk/.dotnet/sdk" <<'PY'
+          import glob, json, os, sys
+          rid, roots = sys.argv[1], sys.argv[2:]
+          for root in roots:
+              for graph in sorted(glob.glob(os.path.join(root, "*", "PortableRuntimeIdentifierGraph.json"))):
+                  try:
+                      if rid in json.load(open(graph, encoding="utf-8")).get("runtimes", {}):
+                          print(f"{graph}: carries {rid}")
+                          break
+                  except Exception:
+                      continue
+              else:
+                  raise SystemExit(
+                      f"no SDK under {root} carries {rid} in PortableRuntimeIdentifierGraph.json; "
+                      "update the bootstrap SDK pins (fork RID graph injection was removed)"
+                  )
+          PY
           # ILLink.Tasks (built in-tree) runs with rollForward=Major against
           # Microsoft.NETCore.App at VERSION_BAND; no matching release exists yet,
           # so alias the SDK runtime (local runs do the same). For a pre-release
@@ -624,7 +620,6 @@ jobs:
             sdk/eng/ohos-install/.work/assets
             sdk/eng/ohos-install/.work/rt-version.txt
             sdk/eng/ohos-install/.work/selfsign
-            sdk/eng/ohos-install/.work/stock-crossgen2
             sdk/eng/ohos-install/build/third-party
             runtime/artifacts/packages/Release/Shipping
             runtime/artifacts/bin/coreclr/**/StandardOptimizationData.mibc
@@ -642,7 +637,6 @@ jobs:
             sdk/eng/ohos-install/.work/assets
             sdk/eng/ohos-install/.work/rt-version.txt
             sdk/eng/ohos-install/.work/selfsign
-            sdk/eng/ohos-install/.work/stock-crossgen2
             sdk/eng/ohos-install/build/third-party
             aspnetcore/artifacts/packages/Release/Shipping
           key: ${{ steps.stage-shas.outputs.asp_key }}-${{ steps.env-digests.outputs.key_suffix }}
@@ -670,8 +664,8 @@ jobs:
             --buildid="$BUILDID" --rid="$RID" $EXTRA > /tmp/build.log 2>&1
           rc=$?
           tail -400 /tmp/build.log
-          echo "--- build markers (crossgen2 probe / framework R2R / aspnetcore R2R / in-tree R2R / PGO) ---"
-          grep -aE "crossgen2 probe|framework R2R|aspnetcore R2R|in-tree R2R|PGO mibc|re-versioning host pack" /tmp/build.log | tail -40 || true
+          echo "--- build markers (in-tree R2R / CoreLib / PGO) ---"
+          grep -aE "in-tree R2R|in-tree ReadyToRun|PGO mibc|re-versioning host pack" /tmp/build.log | tail -40 || true
           exit $rc
 
       - name: Verify the SDK artifact removes global invariant and ships ICU assets
@@ -695,7 +689,6 @@ jobs:
             sdk/eng/ohos-install/.work/assets
             sdk/eng/ohos-install/.work/rt-version.txt
             sdk/eng/ohos-install/.work/selfsign
-            sdk/eng/ohos-install/.work/stock-crossgen2
             sdk/eng/ohos-install/build/third-party
             runtime/artifacts/packages/Release/Shipping
             runtime/artifacts/bin/coreclr/**/StandardOptimizationData.mibc
@@ -711,7 +704,6 @@ jobs:
             sdk/eng/ohos-install/.work/assets
             sdk/eng/ohos-install/.work/rt-version.txt
             sdk/eng/ohos-install/.work/selfsign
-            sdk/eng/ohos-install/.work/stock-crossgen2
             sdk/eng/ohos-install/build/third-party
             aspnetcore/artifacts/packages/Release/Shipping
           key: ${{ steps.stage-shas.outputs.asp_key }}-${{ steps.env-digests.outputs.key_suffix }}

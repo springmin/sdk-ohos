@@ -46,38 +46,31 @@ Windows/其它桌面 host 交叉编译同理：`dotnet publish -r openharmony-ar
 
 ## 3. SDK 内部解析：RID → AOT pack 映射
 
-关键点：**对外 TFM/RID 始终是 `openharmony-arm64`；只有内部 pack 解析经
-portable RID 图回落**（`eng/PortableRuntimeIdentifierGraph.openharmony.json`）：
+关键点：**对外 TFM/RID 始终是 `openharmony-arm64`；RID 图由上游
+`Microsoft.NETCore.Platforms` 的 portable 图提供，openharmony 是独立 RID**：
 
 ```jsonc
-"openharmony-arm64": { "#import": ["openharmony", "linux-musl-arm64"] },  // 新增回落
-"openharmony-arm":   { "#import": ["openharmony", "linux-musl-arm"] },
-"openharmony-x64":   { "#import": ["openharmony", "linux-musl-x64"] }
+"openharmony":       { "#import": ["any"] },
+"openharmony-arm64": { "#import": ["openharmony"] },
+"openharmony-arm":   { "#import": ["openharmony"] },
+"openharmony-x64":   { "#import": ["openharmony"] }
 ```
 
 `ProcessFrameworkReferences`（Microsoft.NET.Build.Tasks）用该图做
-`GetBestMatchingRid`：候选集中同时存在 `openharmony-*` 与 `linux-musl-*`
-时，**精确匹配的 openharmony pack 优先**；当前 SDK 的 RID 列表不含
-openharmony（stock/旧 kit）时，自动选中 `linux-musl-*` 的官方 pack，
-而不是报 `NETSDK1203`（目标 RID 不支持 AOT）/`NETSDK1204`（host RID 不支持）。
+`GetBestMatchingRid`：精确匹配 `openharmony-*` pack；不再有 fork 的
+`linux-musl-*` 回落。SDK 的 Known* 列表与 portable RID 图必须同时包含
+openharmony；bootstrap SDK 缺少目标 RID 时 `build-ohos-all.sh` 直接失败，
+而不是悄悄回落到非 OpenHarmony 资产。
 
-选中结果（本次验证的 diag 输出）：
+| 角色 | OpenHarmony SDK / pack |
+|---|---|
+| host ILCompiler pack | `runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler` |
+| target AOT runtime pack | `Microsoft.NETCore.App.Runtime.NativeAOT.openharmony-arm64` |
+| 主 runtime pack（非 AOT） | `Microsoft.NETCore.App.Runtime.openharmony-arm64` |
 
-```
-Best RID for 'Microsoft.DotNet.ILCompiler@11.0.0-rc.1.26425.128' is 'linux-musl-arm64'
-Added PackageDownload for Microsoft.NETCore.App.Runtime.NativeAOT.linux-musl-arm64@11.0.0-rc.1.26425.128
-        for cross-targeting compilation for openharmony-arm64
-```
-
-> 上例为 rc.1 线（26425.128 回落）实测留档。rc.2 线的 host ilc =
-> `Microsoft.DotNet.ILCompiler@11.0.0-rc.2.26451.112`，精确匹配镜像的
-> `runtime.openharmony-arm64…` 包（rc.2 镜像不含 `linux-musl` 回落件，见 §4）。
-
-| 角色 | 当前 SDK（优先精确匹配） | 回落（stock/旧 SDK） |
-|---|---|---|
-| host ILCompiler pack | `runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler` | `runtime.<hostRID>.Microsoft.DotNet.ILCompiler`（如 `linux-musl-arm64` / `win-x64`） |
-| target AOT runtime pack | `Microsoft.NETCore.App.Runtime.NativeAOT.openharmony-arm64` | `Microsoft.NETCore.App.Runtime.NativeAOT.linux-musl-arm64` |
-| 主 runtime pack（非 AOT） | `Microsoft.NETCore.App.Runtime.openharmony-arm64` | 不受影响（workload 提供） |
+> `eng/PortableRuntimeIdentifierGraph.openharmony.json`、bootstrap 图注入和
+> `RidGraphOverridePortableJson` 已在独立的 L7 cleanup 分支中移除（暂存，待
+> 官方 11.0.2 正式构建与设备/容器门禁通过后应用）。
 
 ## 4. 离线获取 pack
 
@@ -227,7 +220,6 @@ sh eng/ohos-install/fetch-nativeaot-packs.sh --crossgen2 [目录]
 
 ```text
 $ dotnet publish -r openharmony-arm64 -p:PublishAot=true \
-    -p:BundledRuntimeIdentifierGraphFile=eng/PortableRuntimeIdentifierGraph.openharmony.json \
     -p:CompressSymbols=false
   probe -> .../openharmony-arm64/publish/
 $ ./bin/Release/net11.0/openharmony-arm64/publish/probe
@@ -267,18 +259,9 @@ hello aot openharmony
   （`dn`），不参与用户项目的 publish；SDK 仓库构建对 openharmony 保持
   `NativeAotSupported=false`（`eng/common/native/NativeAotSupported.props` 的
   OpenHarmony 检查）是有意为之，避免在 SDK 构建期拉取不存在的 openharmony AOT 工具链。
-- **stock SDK（官方 SDK + workload）**：SDK 的 RID 列表不含 openharmony，可
-  显式指向随仓库发布的 RID 图并加上镜像 feed：
-
-  ```sh
-  dotnet publish -r openharmony-arm64 -p:PublishAot=true \
-      -p:BundledRuntimeIdentifierGraphFile=<repo>/eng/PortableRuntimeIdentifierGraph.openharmony.json
-  # NuGet.config 加 <add key="aot-packs" value=".../aot-packs" />
-  ```
-
-  该路径按 §3 回落到 linux-musl pack（host 为 win-x64 时用 rc.1 tag 镜像的
-  `runtime.win-x64...ilc`，或 nuget.org 官方包）。若希望 stock SDK 直接认
-  openharmony pack，可在
-  workload manifest targets 中用 `KnownILCompilerPack Update` 追加 openharmony
-  RID（跟随 ohos-workload 发版）——当前版本未包含，作为后续增强。
+- **stock SDK（官方 SDK + workload）**：使用官方 SDK 自带的 portable RID 图
+  （包含上游 openharmony 条目）与镜像/本地 feed，不再需要传入 fork 的
+  `BundledRuntimeIdentifierGraphFile`；fork 图镜像已在独立 L7 cleanup 分支中移除。
+  旧版本 SDK 若尚未包含 openharmony 条目，会在 restore 阶段直接报错，需升级
+  bootstrap SDK，而不是回落到 linux-musl pack。
 

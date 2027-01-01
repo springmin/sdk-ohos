@@ -170,3 +170,23 @@ See runtime-ohos `docs/plans/2026-12-17-ohos-fork-only-ledger.md` for the consol
   2026-12-31; expected 2027-01-12). `prep/11.0.102` still pins workload 1.0.8 digest
   `cdc3a7f5...` and must refresh from the rebuilt bundle after official packs publish. No source
   changes, frozen release branch changes or new tags were made in this pass.
+
+
+## 2027-01-01 staged L7 cleanup (independent branch only)
+
+- Branch `prep/l7-cleanup-11.0.102` removes the fork RID graph mirror and all
+  injections/overrides: deletes `eng/PortableRuntimeIdentifierGraph.openharmony.json`,
+  drops `RIDGRAPH_SDK_VERSION` and `RidGraphOverridePortableJson`, points
+  `RuntimeIdentifierGraphPath` at the installed bootstrap SDK's upstream
+  `PortableRuntimeIdentifierGraph.json`, and fails closed when that graph lacks the
+  target openharmony RID. The redist SDK is also checked for the upstream RID graph.
+- The same branch removes the stock-crossgen2 download/overlay/switch: deletes
+  `ensure_stock_crossgen2`, `STOCK_CROSSGEN2_*` pins, `crossgen-framework.py`,
+  `overlay-pack.py`, `overlay-tarball.py`, the `in_tree_r2r`/`crossgen2_version`
+  workflow inputs, stock-crossgen2 cache paths, and runtime/aspnetcore overlay stages.
+  Runtime/aspnetcore R2R is in-tree by default (paired runtime branch
+  `prep/l7-cleanup-11.0.2` removes the `OpenHarmonyInTreeR2R` gate and enables in-tree
+  CoreLib R2R with a host-runnable in-build crossgen2).
+- **Staged only** — do not merge/apply until official 11.0.2 packs publish and the formal
+  11.0.2 in-tree R2R full build plus API 20/22/23/26/container validation passes. Active
+  `prep/11.0.102`, `release/ohos-11.0.102` and `feature/openharmony` branches remain untouched.

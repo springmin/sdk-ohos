@@ -51,19 +51,6 @@ done
 mkdir -p "$BASE/ndk" "$BASE/openssl/lib" "$BASE/icu/lib"
 : > "$BASE/openssl/lib/libcrypto.a"
 
-# Stage-4 injects the fork RID graph into the bootstrap SDK(s) installed under
-# .dotnet/sdk before build.sh. Seed the fake SDK repo with the eng graph and
-# stale portable/legacy graphs, including one SDK that only has the portable
-# file, so the split pipeline's injection can be asserted below.
-mkdir -p "$BASE/sdk-repo/eng" \
-         "$BASE/sdk-repo/.dotnet/sdk/11.0.100" \
-         "$BASE/sdk-repo/.dotnet/sdk/11.0.100-rc.1"
-cp "$WT/eng/PortableRuntimeIdentifierGraph.openharmony.json" \
-   "$BASE/sdk-repo/eng/PortableRuntimeIdentifierGraph.openharmony.json"
-printf '{"runtimes":{}}\n' > "$BASE/sdk-repo/.dotnet/sdk/11.0.100/PortableRuntimeIdentifierGraph.json"
-printf '{"runtimes":{}}\n' > "$BASE/sdk-repo/.dotnet/sdk/11.0.100/RuntimeIdentifierGraph.json"
-printf '{"runtimes":{}}\n' > "$BASE/sdk-repo/.dotnet/sdk/11.0.100-rc.1/PortableRuntimeIdentifierGraph.json"
-
 # Stage-4 now embeds both API-band ICU asset sets from the pinned workload
 # bundle into the SDK tarball; give the stubbed build a valid fixture bundle so
 # the real helper runs and the differential remains about packaging flow.
@@ -113,6 +100,12 @@ if [ "${STUB_SDK_BUILD_RC:-0}" != 0 ]; then
 fi
 [ "${STUB_SDK_NO_TARBALL:-0}" = 1 ] && exit 0
 mkdir -p artifacts/packages/Release/Shipping
+# The L7 cleanup verifies the redist SDK bundles the upstream openharmony RID
+# graph; give the stub SDK layout a minimal portable graph (the fork override
+# and bootstrap graph injection were removed).
+mkdir -p artifacts/bin/redist/Release/dotnet/sdk/11.0.100
+printf '{"runtimes":{"openharmony-arm64":{}}}\n' \
+  > artifacts/bin/redist/Release/dotnet/sdk/11.0.100/PortableRuntimeIdentifierGraph.json
 # The split pipeline verifies the SDK crypto shim in stage 4; synthesize a
 # >1 MB file carrying the OpenSSL version string and a CryptoNative_ symbol so
 # the post-split assertion is exercised without a real NDK build.
@@ -178,11 +171,17 @@ run_case() { # <case-name> <variant> <with-rtver 0|1> [extra args...]
   fi
   : > "$root/trace"
 
+  # The monolith baseline from OLD_REF predates the L7 cleanup and still reads
+  # the removed RID graph / stock crossgen2 pins from its environment; provide
+  # inert values so the stage-4 differential remains meaningful.
   env \
     PATH="$BASE/bin:$PATH" \
     TRACE_FILE="$root/trace" \
     ARCH=arm64 RID=openharmony-arm64 CONFIG=Release LABEL=rc PRE=1 \
     SDK_REPO="$BASE/sdk-repo" RUNTIME_REPO="$BASE/runtime-repo" ASCORE_REPO="$BASE/ascore-repo" \
+    RIDGRAPH_SDK_VERSION=11.0.100-preview.6.26359.118 \
+    STOCK_CROSSGEN2_VERSION=11.0.0-rc.1.26427.131 \
+    STOCK_CROSSGEN2_SHA256=unused-stage4-compat \
     WORK="$w" LOG="$w/build.log" \
     OHOS_NDK_HOME="$BASE/ndk" OPENSSL_DIR="$BASE/openssl" ICU_DIR="$BASE/icu" \
     OHOS_WORKLOAD_BUNDLE="$BASE/openharmony-workload-test.tar.gz" \
@@ -212,6 +211,7 @@ norm() { # <case-name> <file> -> stdout
        s|$BASE|@BASE@|g; \
        s| /p:SkipBundledWorkloadManifests=true||g; \
        s| /p:PublishAot=false||g; \
+       s| /p:RidGraphOverridePortableJson=[^ ]*||g; \
        s| /p:StabilizePackageVersion=true||g; \
        s| /p:DotNetFinalVersionKind=release||g" "$2" \
     | sed -e '/^==> staged selfsign-linux-x64$/d' \
@@ -262,19 +262,10 @@ compare_case() { # <case-name> <with-rtver> [extra args...]
 
 rc=0
 compare_case with-rtver 1 || rc=1
-_eng_graph="$BASE/sdk-repo/eng/PortableRuntimeIdentifierGraph.openharmony.json"
-for _f in \
-    .dotnet/sdk/11.0.100/PortableRuntimeIdentifierGraph.json \
-    .dotnet/sdk/11.0.100/RuntimeIdentifierGraph.json \
-    .dotnet/sdk/11.0.100-rc.1/PortableRuntimeIdentifierGraph.json; do
-  if cmp -s "$_eng_graph" "$BASE/sdk-repo/$_f"; then
-    echo "RID graph injection: updated $_f"
-  else
-    echo "CASE with-rtver: RID graph injection missed $_f"; rc=1
-  fi
-done
-if [ -e "$BASE/sdk-repo/.dotnet/sdk/11.0.100-rc.1/RuntimeIdentifierGraph.json" ]; then
-  echo "CASE with-rtver: injection created a legacy graph file where none existed"; rc=1
+if grep -q 'RidGraphOverridePortableJson' "$BASE/with-rtver-new/trace"; then
+  echo "CASE with-rtver: fork RidGraphOverridePortableJson still passed to the SDK build"; rc=1
+else
+  echo "RID graph override removed from the SDK build args"
 fi
 compare_case fallback-version 0 || rc=1
 compare_case skip-sdk 1 --skip-sdk || rc=1

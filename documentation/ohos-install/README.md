@@ -206,31 +206,28 @@ OHOS SDK / harmonybrew（提供 binary-sign-tool），或把预构建
 **Q: 签名报 `failed=N`**
 个别文件签名失败不会中断（仅警告），但 `failed > 0` 会终止安装。重跑脚本即可。
 
-## RID independence (2026-09-03)
+## RID independence
 
 Per review guidance (openharmony must not pretend to be a Linux flavor at the RID
-level), the openharmony RID entries in `eng/PortableRuntimeIdentifierGraph.openharmony.json`
-no longer `#import linux-musl`:
+level), the runtime portable RID graph carries independent openharmony entries:
 
 - `openharmony` → `{"#import": ["any"]}` (independent base RID)
 - `openharmony-arm` / `openharmony-arm64` / `openharmony-x64` → `{"#import": ["openharmony"]}` only
 
-Only the portable graph is fork-owned and overridden (`RidGraphOverridePortableJson`); the
-legacy `RuntimeIdentifierGraph.json` (runtime.json) is frozen upstream, so the shipped SDK
-layout always copies the `Microsoft.NETCore.Platforms` package copy. The SDK resolves RIDs
-from the portable graph by default (`UseRidGraph` is false for .NET 8+), so that graph is
-the one the port depends on.
+Upstream `Microsoft.NETCore.Platforms` now ships those entries in its portable graph. The
+shipped SDK layout copies that graph from the package, and the bootstrap SDK's bundled
+`PortableRuntimeIdentifierGraph.json` must contain the target openharmony RID. The fork
+mirror `eng/PortableRuntimeIdentifierGraph.openharmony.json`, the bootstrap graph
+injection, and `RidGraphOverridePortableJson` were removed in the staged L7 cleanup;
+`build-ohos-all.sh` verifies the bootstrap graph and fails closed when it lacks the RID.
 
 Consequences:
-- NuGet no longer falls back openharmony → linux-musl packs; a missing openharmony pack is
-  now NU1101 (explicit) instead of silently resolving a non-OpenHarmony
+- NuGet does not fall back openharmony → linux-musl packs; a missing openharmony pack is
+  NU1101 (explicit) instead of silently resolving a non-OpenHarmony
   (no `.note.ohos.ident`) artifact that fails at dlopen on device.
 - The compile-level linux remap (configureplatform.cmake) is unchanged.
-- All openharmony-arm64 asset packs are published for rc.2.26451.112 (runtime,
-  ILCompiler, NativeAOT, Host, Crossgen2), so independent resolution works.
+- OpenHarmony runtime, ILCompiler, NativeAOT, Host and Crossgen2 packs are published under
+  the openharmony RID line, so independent resolution works.
 
-To rebuild with the independent graph, `build-ohos-all.sh` injects the portable graph into
-the bootstrap SDK copies under `.dotnet/sdk/*/` (RuntimeIdentifierGraph.json /
-PortableRuntimeIdentifierGraph.json) when they lack openharmony — a stock bootstrap SDK
-never has the fork RIDs. These copies are local bootstrap plumbing; the product layout
-carries only the upstream runtime.json plus the overridden portable graph.
+The legacy `RuntimeIdentifierGraph.json` (runtime.json) remains frozen upstream and is not
+used as `RuntimeIdentifierGraphPath`; builds point at the SDK's portable graph instead.

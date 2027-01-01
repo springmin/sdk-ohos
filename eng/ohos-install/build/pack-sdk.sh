@@ -206,21 +206,6 @@ rtver="$RT_VERSION"
 # A stale dotnet-aot library in the reused redist layout would be archived into
 # the SDK tarball even though this build does not produce one (see the helper).
 prune_stale_sdk_aot_libs
-# The bootstrap SDK installed under .dotnet/sdk/* can predate the fork RID
-# graph and reject openharmony-arm64 with NETSDK1083/NETSDK1203 when building
-# the SDK's own dotnet-aot project. Inject the repo's portable graph (and the
-# legacy RuntimeIdentifierGraph.json when present) into every installed SDK
-# under $SDK_REPO/.dotnet before build.sh; PublishAot stays off below because
-# the SDK redist has no OpenHarmony host ILCompiler.
-eng_pgraph="$SDK_REPO/eng/PortableRuntimeIdentifierGraph.openharmony.json"
-[ -f "$eng_pgraph" ] || die "no eng portable graph at $eng_pgraph"
-for sd in "$SDK_REPO"/.dotnet/sdk/*/; do
-  [ -d "$sd" ] || continue
-  cp -f "$eng_pgraph" "$sd/PortableRuntimeIdentifierGraph.json"
-  if [ -f "$sd/RuntimeIdentifierGraph.json" ]; then
-    cp -f "$eng_pgraph" "$sd/RuntimeIdentifierGraph.json"
-  fi
-done
 # override ONLY Host/Runtime package versions (Ref/ILLink/Crossgen2 keep the
 # darc-flowed official versions — see Directory.Build.props =='' guards)
 ./build.sh -os openharmony -arch "$ARCH" -c "$CONFIG" \
@@ -229,13 +214,30 @@ done
   /p:MicrosoftAspNetCoreAppRuntimePackageVersion="$rtver" \
   /p:RestoreAdditionalProjectSources="$FEED" \
   /p:PublicBaseURL=http://localhost:$ASSET_PORT/ \
-  /p:RidGraphOverridePortableJson="$PWD/eng/PortableRuntimeIdentifierGraph.openharmony.json" \
   /p:IncludeAspNetCoreRuntime=false \
   /p:SkipBundledWorkloadManifests=true \
   /p:PublishAot=false \
   /p:PreReleaseVersionLabel="$LABEL" /p:PreReleaseVersion="$PRE" /p:StabilizePackageVersion=true /p:DotNetFinalVersionKind=release /p:OfficialBuildId="$BUILDID" \
   2>&1 | tee -a "$LOG" || die "sdk build failed"
 info "sdk redist produced under $SDK_REPO/artifacts/bin/redist/$CONFIG/dotnet"
+# Fail closed if the redist does not bundle the upstream openharmony RID graph
+# (the fork RidGraphOverridePortableJson override was removed in the L7 cleanup).
+python3 - "$SDK_REPO/artifacts/bin/redist/$CONFIG/dotnet" "$RID" <<'PY'
+import glob, json, os, sys
+root, rid = sys.argv[1:3]
+graphs = glob.glob(os.path.join(root, "sdk", "*", "PortableRuntimeIdentifierGraph.json"))
+if not graphs:
+    sys.exit(f"no redist SDK PortableRuntimeIdentifierGraph.json under {root}")
+for graph in graphs:
+    try:
+        data = json.load(open(graph, encoding="utf-8"))
+    except Exception:
+        continue
+    if rid in data.get("runtimes", {}):
+        break
+else:
+    sys.exit(f"redist SDK PortableRuntimeIdentifierGraph.json lacks {rid}; update the bootstrap SDK/Microsoft.NETCore.Platforms")
+PY
 # Patch the shipped MSBuild + Roslyn compiler-server named pipes before
 # signing: every pipe-bearing DLL (layout + tarball, excluding ref assemblies)
 # must resolve pipes via TMPDIR because OpenHarmony denies AF_UNIX bind() in
@@ -321,16 +323,8 @@ stage_selfsign_release_assets() {
   fi
   rm -rf "$out"
   info "publishing selfsign for openharmony-arm64 (NativeAOT cross, feed packs)"
-  # The SDK derives RuntimeIdentifierGraphPath as
-  # <dir of BundledRuntimeIdentifierGraphFile>/PortableRuntimeIdentifierGraph.json
-  # (Microsoft.NET.Sdk.targets), so point it at a directory holding the fork's
-  # portable graph under that standard name (the repo only carries the
-  # .openharmony.json variant).
-  local graphdir="$WORK/selfsign-ridgraph"
-  mkdir -p "$graphdir"
-  cp -f "$SDK_REPO/eng/PortableRuntimeIdentifierGraph.openharmony.json" \
-        "$graphdir/PortableRuntimeIdentifierGraph.json" || die "selfsign RID graph staging failed"
-  local graph="$graphdir/PortableRuntimeIdentifierGraph.json"
+  # The SDK derives RuntimeIdentifierGraphPath from its own bundled portable
+  # RID graph (upstream openharmony entries); no fork graph override is staged.
   # build-ohos-all.sh re-publishes the host ilc for the build machine and
   # verifies tools/ilc before the pack enters the feed, so restore can use the
   # feed directly. The old filtered feed + official dnceng fallback existed
@@ -340,7 +334,6 @@ stage_selfsign_release_assets() {
   if ! (cd "$SDK_REPO/eng/ohos-install" && "$dotnet_bin" publish selfsign.csproj \
       -c "$CONFIG" -r openharmony-arm64 -p:PublishAot=true -p:CompressSymbols=false \
       -p:RuntimeFrameworkVersion="$RT_VERSION" \
-      "-p:BundledRuntimeIdentifierGraphFile=$graph" \
       "/p:RestoreAdditionalProjectSources=$FEED" \
       -o "$out" ${extra[@]+"${extra[@]}"}) > "$publog" 2>&1; then
     echo "ERROR: selfsign-ohos-arm64 publish failed; last 80 log lines:" | tee -a "$LOG"
